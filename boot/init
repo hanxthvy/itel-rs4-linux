@@ -5,9 +5,9 @@
 # carries data while someone on the host holds the port open, so the shell
 # must not exit when the first connection closes.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-hostname hydra 2>/dev/null
-echo hydra > /etc/hostname 2>/dev/null
-export PS1='root@hydra:\w \$ '
+hostname void 2>/dev/null
+echo void > /etc/hostname 2>/dev/null
+export PS1='root@void:\w \$ '
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t devtmpfs dev /dev
@@ -15,6 +15,30 @@ mkdir -p /sys/kernel/config
 mount -t configfs configfs /sys/kernel/config 2>/dev/null
 
 echo "s666ln: init start" > /dev/kmsg 2>/dev/null
+
+# Persistent root: Android keeps userdata on this SoC, so the Void tree is
+# installed there once and we hand over to it. Any failure falls through to the
+# initramfs shell, which is why this is guarded at every step.
+mkdir -p /mnt
+PERSIST=0
+for fs in f2fs ext4; do
+	mount -t $fs /dev/sdc65 /mnt 2>/dev/null && { PERSIST=1; break; }
+done
+if [ "$PERSIST" = 1 ]; then
+	if [ ! -x /mnt/void/sbin/init ] && [ -f /rootfs.tar.gz ]; then
+		mkdir -p /mnt/void
+		tar -xzf /rootfs.tar.gz -C /mnt/void 2>/dev/null
+	fi
+	if [ -x /mnt/void/sbin/init ]; then
+		echo "void: handing over to /mnt/void" > /dev/kmsg 2>/dev/null
+		mount --move /dev /mnt/void/dev 2>/dev/null
+		mount --move /proc /mnt/void/proc 2>/dev/null
+		mount --move /sys /mnt/void/sys 2>/dev/null
+		exec switch_root /mnt/void /sbin/init
+	fi
+	umount /mnt 2>/dev/null
+fi
+
 
 # Bring the panel up before anything else so the whole boot is visible on it.
 # Loading it as a module (not built-in) is deliberate: built-in deadlocks on the

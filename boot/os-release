@@ -1,6 +1,6 @@
-NAME="Hydra Linux"
-PRETTY_NAME="Hydra Linux 0.1 (s666ln)"
-ID=hydra
+NAME="Void Linux"
+PRETTY_NAME="Void Linux (s666ln bring-up)"
+ID=void
 ID_LIKE=alpine
 VERSION_ID=0.1
 VERSION="0.1 (bring-up)"
