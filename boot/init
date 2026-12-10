@@ -50,9 +50,9 @@ banner() {
 # the kernel log from the first seconds predates fbcon; replay it on the panel
 [ -e /dev/tty1 ] && dmesg > /dev/tty1 2>/dev/null
 
-# text on the panel, in case the framebuffer points at it
-banner > /dev/tty0 2>/dev/null
-banner > /dev/tty1 2>/dev/null
+# one banner only: /dev/tty0 is an alias for the active VT, so writing both
+# printed it twice on the same screen
+[ -e /dev/tty1 ] && banner > /dev/tty1 2>/dev/null
 
 # the console we can actually type into
 (
