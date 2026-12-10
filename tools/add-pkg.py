@@ -86,7 +86,7 @@ def extract(pkg, dest):
                 continue
             if not m.isfile() and not m.isdir() and not m.issym():
                 continue
-            tf.extract(m, dest, set_attrs=True, numeric_owner=False)
+            tf.extract(m, dest, set_attrs=True, numeric_owner=False, filter='fully_trusted')
             n += 1
     return url, n
 
