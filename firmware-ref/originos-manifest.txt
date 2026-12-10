@@ -1,0 +1,11 @@
+# name  size  sha256  blocks4k   — the installer resizes each partition to
+# exactly this size and hashes it back. Every size is a multiple of 4096.
+# 🔴 blocks4k is size/4096 COMPUTED HERE, because the recovery shell does
+# 32-bit arithmetic: on device, 2756517888/4096 evaluates to -375598 and
+# a dd with that count reads nothing, which reads as a hash mismatch.
+super	4242890752	cf8b206e7f86d19745a76e7af66d9b870228be6244a56f22624fbd4c3abc9dd6	1035862
+boot	67108864	bc9336dc930edfbc36e4d5e122207d5901bd17c1c542729eaae32602260e958b	16384
+vendor_boot	67108864	990058a86889be8fba41f7d570508c7992b0bb695b58e5e36d463b0ec1905f45	16384
+dtbo	8388608	89eed2996ec199022837570c36df82d11e25357c1be444144f7f3636d6471c95	2048
+logo	1601536	ffd4d0e6996626550ae1f9cf549f4b9e859bbdac22099f791408252801434cdf	391
+# total 4387098624

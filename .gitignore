@@ -1,0 +1,6 @@
+*.ko
+*.img
+*.dtb
+*.o
+linux-*
+__pycache__/
