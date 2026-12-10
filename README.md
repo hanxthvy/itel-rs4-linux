@@ -115,10 +115,48 @@ charger, PD, both amps, haptic, NFC, gauge, keypad, fingerprint.
 
 `boot.img` goes to `boot_a` only.
 
+## Getting back out, without the key combo
+
+A mainline image in `boot_a` breaks the Power + Volume Down path: LK wants a
+boot image it recognises (ramdisk, AVB) to enter recovery, so the combo ends up
+booting this kernel again. The way out has to come from inside Linux.
+
+TOPRGU doubles as `syscon-reboot-mode` (offset 0x24, mask 0x0f), exactly like
+the stock DT: `mode-bootloader = 0x03`, `mode-recovery = 0x02`. So the reboot
+reason string becomes a register value LK reads on the next boot. `fboot` is a
+static helper that calls the restart syscall with that reason:
+
+    fboot            # fastboot
+    fboot recovery   # recovery
+
+Written to TOPRGU+0x24 by the kernel, so it is not affected by `/dev/mem`
+refusing MMIO to TOPRGU.
+
+## Charger
+
+The board has an SC8950/SGM41516D switch charger on I2C6 @0x6b with its IRQ on
+GPIO 4. It is register-compatible with the BQ2419x family, so the mainline
+`sgm41542` driver drives it; the node keeps `monitored-battery = <&battery>`
+against the OCV table already in the dts.
+
+## Touch
+
+FocalTech FT8057S on SPI0 (CS GPIO31, CLK GPIO30, MO GPIO32, MI GPIO33), IRQ
+GPIO 9, reset GPIO 152, 8 MHz. The vendor module is a full driver, so the
+protocol was recovered from its disassembly rather than guessed: every transfer
+is a 7 byte header
+
+    [0] reg   [1] 0   [2:4] length BE   [4:7] 0     then payload
+
+and a read clocks the payload back in the same transfer, landing at offset 7 of
+the rx buffer. `drivers/input/ft8057s-spi.c` stops deliberately at probing,
+resetting, and dumping raw report frames: the coordinate layout is read off the
+hardware (`dmesg` while a finger is on the glass), not invented.
+
 ## Next steps
 
-1. Input: touch via the FT8057S on SPI0, or USB host mode for a keyboard.
-2. Charger and USB-C, so the phone can survive a day.
+1. Decode the FT8057S report frames into real ABS_X/ABS_Y input events.
+2. USB-C role switch (RT1711 PD), so the port can do more than gadget mode.
 3. CONNSYS WiFi/BT, out-of-tree forever
    (<https://github.com/mnnoee/mt6789-connectivity>).
 
