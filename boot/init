@@ -5,6 +5,9 @@
 # carries data while someone on the host holds the port open, so the shell
 # must not exit when the first connection closes.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+hostname hydra 2>/dev/null
+echo hydra > /etc/hostname 2>/dev/null
+export PS1='root@hydra:\w \$ '
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t devtmpfs dev /dev
