@@ -1,0 +1,8 @@
+NAME="Hydra Linux"
+PRETTY_NAME="Hydra Linux 0.1 (s666ln)"
+ID=hydra
+ID_LIKE=alpine
+VERSION_ID=0.1
+VERSION="0.1 (bring-up)"
+HOME_URL="https://github.com/hanxthvy/itel-rs4-linux"
+ANSI_COLOR="1;35"
