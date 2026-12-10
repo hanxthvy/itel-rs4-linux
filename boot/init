@@ -35,7 +35,22 @@ mkdir -p $G/configs/c.1/strings/0x409
 echo acm > $G/configs/c.1/strings/0x409/configuration
 mkdir -p $G/functions/acm.gs0
 ln -sf $G/functions/acm.gs0 $G/configs/c.1/acm.gs0 2>/dev/null
+
+# NCM gives the phone a real network over the cable: no radio driver needed.
+mkdir -p $G/functions/ncm.usb0
+echo 02:00:00:00:00:82 > $G/functions/ncm.usb0/dev_addr
+echo 02:00:00:00:00:01 > $G/functions/ncm.usb0/host_addr
+ln -sf $G/functions/ncm.usb0 $G/configs/c.1/ncm.usb0 2>/dev/null
+
 [ -n "$UDC" ] && echo "$UDC" > $G/UDC 2>/dev/null
+
+# host side runs tools/usb-net-host.sh on 10.15.19.1
+ip link set usb0 up 2>/dev/null
+ip addr add 10.15.19.82/24 dev usb0 2>/dev/null
+ip route add default via 10.15.19.1 dev usb0 2>/dev/null
+# busybox without the ip applet: same thing the old way
+ifconfig usb0 10.15.19.82 netmask 255.255.255.0 up 2>/dev/null
+route add default gw 10.15.19.1 usb0 2>/dev/null
 
 banner() {
 	echo
