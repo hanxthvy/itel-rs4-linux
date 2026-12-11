@@ -32,8 +32,14 @@
 #define FT_REPORT_LEN		(2 + FT_MAX_TOUCH * 6)
 #define FT_REG_CHIP_ID		0xa3
 
-static int spi_mode_param;
+static int spi_mode_param = 3;
 static int spi_speed_param = 8000000;
+static int probe_reg = FT_REG_CHIP_ID;
+static int probe_len = 3;
+static int poll_attempts = 20;
+module_param_named(poll, poll_attempts, int, 0644);
+module_param_named(reg, probe_reg, int, 0644);
+module_param_named(len, probe_len, int, 0644);
 module_param_named(mode, spi_mode_param, int, 0644);
 module_param_named(speed, spi_speed_param, int, 0644);
 
@@ -134,13 +140,23 @@ static int ft8057s_probe(struct spi_device *spi)
 	gpiod_set_value_cansleep(ts->reset_gpio, 0);
 	msleep(200);
 
-	ret = ft_read(ts, FT_REG_CHIP_ID, ts->buf + FT_HDR_LEN, 3);
+	for (int i = 0; i < poll_attempts; i++) {
+		ret = ft_read(ts, probe_reg, ts->buf + FT_HDR_LEN, probe_len);
+		if (!ret && ts->buf[FT_HDR_LEN] && ts->buf[FT_HDR_LEN] != 0xff)
+			break;
+		msleep(100);
+	}
 	if (ret) {
 		dev_err(dev, "chip id read failed: %d\n", ret);
 		return ret;
 	}
-	dev_info(dev, "chip id probe raw %*ph\n", 12, ts->buf);
+	dev_info(dev, "probe reg 0x%02x raw %*ph\n", probe_reg, 16, ts->buf);
 	memcpy(id, ts->buf + FT_HDR_LEN, 2);
+	{
+		u8 start = 0x00;
+		ret = ft_xfer(ts, 0x00, &start, 1, 0);
+		dev_info(dev, "work mode: %d\n", ret);
+	}
 	dev_info(dev, "chip id 0x%02x\n", id[0]);
 
 	input = devm_input_allocate_device(dev);
