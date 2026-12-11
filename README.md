@@ -202,9 +202,12 @@ firmware download fails, that stub is the first place to look.
 `hydra-net` (menu: status, scan, connect, dhcp, ping) drives it with
 wpa_supplicant over wext, since gen4m is a full-MAC driver with no cfg80211.
 
-Load order matters and is scripted in `tools/wifi-reload.sh`: `wmt_ccci_stub`
-before `wmt_drv` (the driver needs the shared-memory symbol), then
-`wmt_chrdev_wifi`, `wlan_drv_gen4m_6789`. The driver probes, maps the CSR block
+Load order is not the obvious one and is scripted in `boot/wifi-up` and
+`tools/wifi-reload.sh`: `wmt_ccci_stub`, `btif_drv`, `connadp`, `connfem`, and
+only then `wmt_drv` — the "core" imports symbols from `btif_drv` and `connadp`,
+so loading it first produces a wall of `Unknown symbol` on the console and
+nothing else. After `wmt_drv` come `wmt_chrdev_wifi`, `bt_drv_connac1x` and
+`wlan_drv_gen4m_6789`. The driver probes, maps the CSR block
 at 0x18000000, picks up `wifi@bf000000` and registers its WMT callback — but
 powering the chip on (`echo 1 > /dev/wmtWifi`) fails with
 `Queue is NULL, name: wmtd_worker_thread`. That is the CCCI stub biting: the WMT

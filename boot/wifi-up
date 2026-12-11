@@ -1,23 +1,30 @@
 #!/bin/sh
 # wifi-up - load the MT6631 CONNSYS stack, power the chip on, join "kasir".
 #
-# Order matters: wmt_drv needs the shared-memory symbol the CCCI stub exports,
-# and the WLAN driver needs wmt_drv. The stub only exists because modem support
-# is not ported; it is also why power-on still fails (see README).
+# Load order is not the obvious one: wmt_drv is the "core" but it imports
+# symbols from btif_drv and connadp, so those go first. Get it wrong and insmod
+# prints a wall of "Unknown symbol" into the console, which is what the boot log
+# used to be full of. Any failure stops the chain instead of cascading.
+#
+# The CCCI stub only exists because modem support is not ported; it is also why
+# power-on still fails (see README).
 D=${D:-/ko/connsys}
-MODS="wmt_ccci_stub wmt_drv wmt_chrdev_wifi connfem connadp btif_drv bt_drv_connac1x wlan_drv_gen4m_6789"
+MODS="wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi bt_drv_connac1x wlan_drv_gen4m_6789"
 
 for m in $MODS; do
 	[ -e "$D/$m.ko" ] || continue
 	lsmod 2>/dev/null | grep -q "^$m " && continue
-	insmod "$D/$m.ko" 2>/dev/null || echo "wifi: $m gagal"
+	if ! insmod "$D/$m.ko" 2>/dev/null; then
+		echo "wifi: $m gagal, berhenti di sini"
+		exit 1
+	fi
 done
 
 # the chip stays powered down until userspace asks for it; 1 = on, 0 = off
 [ -e /dev/wmtWifi ] && echo 1 > /dev/wmtWifi 2>/dev/null
 
-# the WMT worker cannot queue the request yet, so retry a few times before the
-# rest of the script decides wlan0 is missing
+# the WMT worker cannot queue the request yet, so retry a few times before
+# deciding wlan0 is missing
 i=0
 while [ $i -lt 5 ]; do
 	ip link show wlan0 >/dev/null 2>&1 && break
@@ -26,7 +33,7 @@ while [ $i -lt 5 ]; do
 done
 
 if ! ip link show wlan0 >/dev/null 2>&1; then
-	echo "wifi: wlan0 tidak muncul"
+	echo "wifi: wlan0 tidak muncul (power-on ditolak, lihat README)"
 	exit 1
 fi
 

@@ -4,13 +4,13 @@
 D=/ko/connsys
 
 echo "-- unload (reverse order)"
-for m in wlan_drv_gen4m_6789 bt_drv_connac1x wmt_chrdev_wifi connadp connfem btif_drv wmt_drv wmt_ccci_stub; do
+for m in wlan_drv_gen4m_6789 bt_drv_connac1x wmt_chrdev_wifi wmt_drv connfem connadp btif_drv wmt_ccci_stub; do
 	rmmod "$m" 2>/dev/null
 done
 sleep 1
 
 echo "-- load"
-for m in wmt_ccci_stub wmt_drv wmt_chrdev_wifi connadp connfem btif_drv bt_drv_connac1x wlan_drv_gen4m_6789; do
+for m in wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi bt_drv_connac1x wlan_drv_gen4m_6789; do
 	printf '  %-20s ' "$m"
 	insmod "$D/$m.ko" 2>/dev/null && echo ok || echo "GAGAL"
 done
