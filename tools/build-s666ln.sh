@@ -2,20 +2,28 @@
 # SPDX-License-Identifier: GPL-2.0
 # Build a Linux 7.3.x tree with MT6789 SoC support + the S666LN board dts.
 #
-#   Q25=/root/q25-work/q25 tools/build-s666ln.sh [dtbs]
+#   Q25=/root/q25-work/q25 tools/build-s666ln.sh [dtbs|image|boot]
 #
-# Default target is dtbs: it proves the devicetree compiles in-tree without
-# spending 20 minutes on vmlinux.  Pass "image" for the full kernel.
+# dtbs   prove the devicetree compiles in-tree (seconds)
+# image  full kernel + modules
+# boot   image, modules into the initramfs, and a flashable boot.img
+#
+# The boot target is the one that produces something you can flash: the DTB is
+# .incbin'd into head.S, and the initramfs is compiled into the kernel, so
+# neither a lone `make Image.gz` nor a bare `mkbootimg` picks up new files.
 set -euo pipefail
 
 Q25=${Q25:-/root/q25-work/q25}
 KSRC=${KSRC:-/root/q25-work/linux-7.3}
+INITRD=${INITRD:-/root/q25-work/initramfs}
 VER=${VER:-7.3.3}
 TARBALL=${TARBALL:-/root/q25-work/linux-$VER.tar.xz}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 CROSS=${CROSS:-aarch64-linux-gnu-}
 JOBS=${JOBS:-$(nproc)}
 TARGET=${1:-dtbs}
+DTB=arch/arm64/boot/dts/mediatek/mt6789-itel-s666ln.dtb
+OUT=${OUT:-/root/q25-work}
 
 [ -d "$Q25/patches" ] || { echo "no Q25 tree at $Q25" >&2; exit 1; }
 
@@ -51,10 +59,64 @@ if [ ! -d "$KSRC" ]; then
 fi
 
 cd "$KSRC"
-if [ "$TARGET" = dtbs ]; then
-	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" dtbs
-	ls -l arch/arm64/boot/dts/mediatek/mt6789-itel-s666ln.dtb
-else
+
+# head.S .incbin's the DTB and the initramfs is compiled into the kernel, so
+# both are only picked up when head.o and vmlinux are rebuilt. Rather than teach
+# kbuild about the dtb (its obj/srctree prefixes rewrite the path and the build
+# dies on a doubled one), just drop them: the whole point of this target is a
+# fresh Image, and head.o costs seconds.
+
+sync_board() {
+	cp "$REPO/devicetree/mt6789-itel-s666ln.dts" arch/arm64/boot/dts/mediatek/
+	cp "$REPO/drivers/display/panel-s666ln-ft8057s.c" drivers/gpu/drm/panel/
+	cp "$REPO/drivers/display/include/panel-s666ln-ft8057s.h" drivers/gpu/drm/panel/ 2>/dev/null || true
+	cp "$REPO/drivers/input/ft8057s-spi.c" drivers/input/touchscreen/
+	if [ -d "$INITRD" ]; then
+		cp "$REPO/boot/init" "$INITRD/init"
+		cp "$REPO/boot/void-init" "$INITRD/void-init"
+		cp "$REPO/boot/wifi-up" "$INITRD/bin/wifi-up" 2>/dev/null || true
+		cp "$REPO/boot/wpa_supplicant.conf" "$INITRD/wpa_supplicant.conf" 2>/dev/null || true
+		chmod 755 "$INITRD/init" "$INITRD/void-init" "$INITRD/bin/wifi-up" 2>/dev/null || true
+	fi
+}
+
+case "$TARGET" in
+dtbs)
+	sync_board
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" mediatek/mt6789-itel-s666ln.dtb
+	ls -l "$DTB"
+	;;
+image)
+	sync_board
 	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz modules
 	ls -l arch/arm64/boot/Image.gz
-fi
+	;;
+boot)
+	sync_board
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" mediatek/mt6789-itel-s666ln.dtb
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz
+	for m in drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko \
+	         drivers/input/touchscreen/ft8057s-spi.ko \
+	         drivers/spi/spi-mt65xx.ko; do
+		make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" "$m"
+	done
+	# modules must land in the initramfs BEFORE the kernel is linked, or the
+	# packed pair is stale in exactly the way that wastes an hour
+	cp drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko "$INITRD/ko/panel.ko"
+	cp drivers/input/touchscreen/ft8057s-spi.ko "$INITRD/ko/touch.ko"
+	cp drivers/spi/spi-mt65xx.ko "$INITRD/ko/spi-mt65xx.ko"
+	rm -f arch/arm64/kernel/head.o vmlinux arch/arm64/boot/Image arch/arm64/boot/Image.gz
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz
+
+	mkbootimg --header_version 4 --pagesize 4096 \
+		--kernel arch/arm64/boot/Image.gz \
+		--cmdline "console=tty0 ignore_loglevel loglevel=7 rdinit=/init panic=10" \
+		--os_version 16.0.0 --os_patch_level 2026-11 \
+		-o "$OUT/boot-s666ln.img"
+	ls -l "$OUT/boot-s666ln.img"
+	;;
+*)
+	echo "unknown target: $TARGET (dtbs|image|boot)" >&2
+	exit 1
+	;;
+esac

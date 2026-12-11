@@ -40,6 +40,26 @@ Board wiring comes from this device's own firmware (`originos.zip`:
 super/boot/vendor_boot/dtbo), decoded with `dtc`. No kernel change is needed for
 USB: the gadget lives entirely in the initramfs.
 
+Two things about the packaging that look like nothing and then eat a whole
+evening:
+
+- The DTB reaches the kernel through `.incbin` in `arch/arm64/kernel/head.S`,
+  so a devicetree edit only takes effect when `head.o` is rebuilt. A plain
+  `make Image.gz` happily re-gzips the previous blob and the running tree stays
+  the old one, which reads exactly like "the bootloader is passing its own DT".
+  `tools/build-s666ln.sh` now declares that dependency, and
+  `chosen/hydra,dtb` in the dts is a marker to check the result against
+  `/proc/device-tree`. The stock boot image carries `dtb_size 0` because all of
+  it is inside the kernel.
+- `CONFIG_INITRAMFS_SOURCE` points at a directory, so the initramfs is compiled
+  into the kernel as well: adding a module or editing `init` needs a kernel
+  rebuild, not another `mkbootimg`.
+
+Consequence for modules: a `.ko` and the kernel are a pair. A stale module on a
+persistent root fails quietly, as `unknown parameter 'reports' ignored` or an
+`unknown symbol`, never as a visible load error. `boot/init` merges the
+initramfs `/ko` onto the rootfs on every boot so that cannot happen again.
+
 ## The display is where the work is
 
 The panel is `ft8057s_hdp_dsi_vdo_dpt_ctc_120hz_s666ln`. Its vendor module
@@ -149,14 +169,21 @@ is a 7 byte header
     [0] reg   [1] 0   [2:4] length BE   [4:7] 0     then payload
 
 and a read clocks the payload back in the same transfer, landing at offset 7 of
-the rx buffer. `drivers/input/ft8057s-spi.c` stops deliberately at probing, resetting, and
-dumping raw frames. On this device the driver binds, IRQ 24 is wired, pins
-30-33 are confirmed muxed to spi0 — and every read still comes back as twelve
-zero bytes, including the chip id. So the bus is right and the IC is not
-answering: the remaining suspects are the touch IC's supply or strap, or a
-protocol detail (the vendor checks byte 3 of the rx buffer for 0xa0 as a
-validity mark). The reset line is `ACTIVE_LOW`; asserting it means a *physical
-low*, which is the opposite of what a plain `GPIOD_OUT_LOW` does.
+the rx buffer.
+
+The all-zero reads had nothing to do with the protocol: the reset line is
+`ACTIVE_LOW`, so `GPIOD_OUT_LOW` *released* it and the IC sat in reset through
+every probe. With the polarity fixed the chip answers on **SPI mode 3 at
+8 MHz** (modes 0-2 return zeros or garbage), and `reg 0x90` returns the chip
+information, ASCII `8057T`. `reg 0x00`, the report register, still returns 0xEF
+and the INT line stays high even while the screen is touched, which points at a
+flashless part that has only its ROM: it answers the identity command and has
+nothing to report until firmware is loaded.
+
+That is where it stands. The driver keeps the register probe, the work-mode
+write and a raw frame dumper (`reg= len= mode= speed= poll= reports= rreg=
+rlen=`), so the report format can be read off the hardware instead of guessed.
+Module parameters exist precisely so this does not need a rebuild each time.
 
 ## Wi-Fi (MT6631 / CONNSYS)
 
