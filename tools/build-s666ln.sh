@@ -110,7 +110,7 @@ boot)
 
 	mkbootimg --header_version 4 --pagesize 4096 \
 		--kernel arch/arm64/boot/Image.gz \
-		--cmdline "console=tty0 ignore_loglevel loglevel=7 rdinit=/init panic=10" \
+		--cmdline "console=tty0 quiet loglevel=4 rdinit=/init panic=10" \
 		--os_version 16.0.0 --os_patch_level 2026-11 \
 		-o "$OUT/boot-s666ln.img"
 	ls -l "$OUT/boot-s666ln.img"

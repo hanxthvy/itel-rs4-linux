@@ -36,7 +36,10 @@ spawn_console() {
 	fi
 	[ -n "$pid" ] && kill -9 "$pid" 2>/dev/null
 
-	banner > "$t" 2>/dev/null
+	if [ ! -e /run/banner.done ]; then
+		banner > "$t" 2>/dev/null
+		touch /run/banner.done
+	fi
 	sh <"$t" >"$t" 2>&1 &
 	echo $! > "/run/sh.${t##*/}.pid"
 }
@@ -64,8 +67,12 @@ for m in spi-mt65xx touch; do
 	[ -e "/ko/$m.ko" ] && insmod "/ko/$m.ko" 2>/dev/null
 done
 
-dmesg > /dev/tty1 2>/dev/null
-banner > /dev/tty1 2>/dev/null
+# one banner per boot, not one per shell: the watchdog respawns shells, and a
+# banner each time turns the screen into noise
+if [ ! -e /run/banner.done ]; then
+	banner > /dev/tty1 2>/dev/null
+	touch /run/banner.done
+fi
 
 spawn_net_shell
 
