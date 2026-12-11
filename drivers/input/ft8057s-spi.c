@@ -38,6 +38,7 @@ struct ft8057s {
 	struct gpio_desc *reset_gpio;
 	u8 buf[FT_HDR_LEN + 64];
 	int last_slot;
+	bool read_cmd;
 };
 
 static int ft_xfer(struct ft8057s *ts, u8 reg, void *data, size_t len,
@@ -53,6 +54,8 @@ static int ft_xfer(struct ft8057s *ts, u8 reg, void *data, size_t len,
 
 	memset(ts->buf, 0, xfer.len);
 	ts->buf[0] = reg;
+	if (ts->read_cmd)
+		ts->buf[1] = 0xa0;
 	ts->buf[2] = (len >> 8) & 0xff;
 	ts->buf[3] = len & 0xff;
 	if (data && len)
@@ -69,7 +72,13 @@ static int ft_xfer(struct ft8057s *ts, u8 reg, void *data, size_t len,
 
 static int ft_read(struct ft8057s *ts, u8 reg, void *data, size_t len)
 {
-	return ft_xfer(ts, reg, data, len, len);
+	int ret;
+
+	/* reads are marked with 0xa0 in the second header byte; writes use 0 */
+	ts->read_cmd = true;
+	ret = ft_xfer(ts, reg, data, len, len);
+	ts->read_cmd = false;
+	return ret;
 }
 
 static irqreturn_t ft8057s_irq(int irq, void *dev_id)
