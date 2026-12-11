@@ -209,10 +209,22 @@ so loading it first produces a wall of `Unknown symbol` on the console and
 nothing else. After `wmt_drv` come `wmt_chrdev_wifi`, `bt_drv_connac1x` and
 `wlan_drv_gen4m_6789`. The driver probes, maps the CSR block
 at 0x18000000, picks up `wifi@bf000000` and registers its WMT callback — but
-powering the chip on (`echo 1 > /dev/wmtWifi`) fails with
-`Queue is NULL, name: wmtd_worker_thread`. That is the CCCI stub biting: the WMT
-worker queue is built on shared memory the real modem driver would provide, so
-Wi-Fi needs either ECCCI support or a better stub before `wlan0` appears.
+powering the chip on with a bare `echo 1 > /dev/wmtWifi` fails with
+`Queue is NULL, name: wmtd_worker_thread`: CONNSYS is not a device you poke with
+one write, it needs the userspace sequence Android runs as wmt_loader +
+wmt_launcher. `boot/wmt-init.c` (ported from the Q25 tree, built static into
+`/bin/wmt-init`) does it in three stages: `/dev/wmtdetect` ioctls for hardware
+init and module probe, `/dev/stpwmt` for the chip config and the power-on, then
+`/dev/wmtWifi` for the NVRAM blob and the final enable.
+
+With that, the bring-up gets much further than before: the A-die answers
+(`0x6631`), the ROM patch downloads (`soc2_2_ram_mcu_1d_1_hdr.bin`), and the
+CONNSYS MCU is visibly running (its PC moves in `consys_poll_cpupcr_dump`). It
+still fails at the end: `consys_polling_goto_idle` never sees the MCU idle, so
+power-on returns -7, and the STP/BTIF transport then reports
+`stp btif write fail, written(0)`. The devicetree matches the Q25 tree byte for
+byte on the `consys`, `btif` and EMI nodes, so the remaining difference is
+inside the sequence or the firmware set, not the hardware description.
 
 ## Persistent root, and where it lives
 
