@@ -1,0 +1,38 @@
+#!/bin/sh
+# /sbin/init for the Void rootfs on the cache partition.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+hostname void 2>/dev/null
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sys /sys 2>/dev/null
+mount -t devtmpfs dev /dev 2>/dev/null
+mkdir -p /dev/pts /run
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -t tmpfs tmpfs /run 2>/dev/null
+
+banner() {
+	echo
+	echo "=================================================="
+	echo " Void Linux - itel RS4 (S666LN) - $(uname -r)"
+	echo " root: persistent, $(df -h / | awk 'NR==2{print $2" on "$1}')"
+	echo " net: $(ip -br a show usb0 2>/dev/null | awk '{print $3}')"
+	echo " apk: $(apk info 2>/dev/null | wc -l) packages"
+	echo "=================================================="
+	echo
+}
+
+banner > /dev/tty1 2>/dev/null
+
+(
+	while :; do
+		for t in /dev/ttyGS*; do
+			[ -e "$t" ] || continue
+			{ banner; exec /bin/sh -i; } <>"$t" >"$t" 2>&1
+		done
+		sleep 1
+	done
+) &
+
+while :; do
+	[ -e /dev/tty1 ] && setsid sh -c 'exec sh -i </dev/tty1 >/dev/tty1 2>&1'
+	sleep 5
+done

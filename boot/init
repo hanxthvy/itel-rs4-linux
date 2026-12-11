@@ -33,7 +33,34 @@ echo acm > $G/configs/c.1/strings/0x409/configuration
 mkdir -p $G/functions/acm.gs0
 ln -sf $G/functions/acm.gs0 $G/configs/c.1/acm.gs0 2>/dev/null
 
+# NCM must be linked before the gadget is bound: configfs rejects the link once
+# a UDC is attached, and doing it by hand kills the shell that lives on ACM.
+mkdir -p $G/functions/ncm.usb0
+echo 02:00:00:00:00:82 > $G/functions/ncm.usb0/dev_addr
+echo 02:00:00:00:00:01 > $G/functions/ncm.usb0/host_addr
+ln -sf $G/functions/ncm.usb0 $G/configs/c.1/ncm.usb0 2>/dev/null
+
 [ -n "$UDC" ] && echo "$UDC" > $G/UDC 2>/dev/null
+sleep 1
+ip link set usb0 up 2>/dev/null
+ip addr add 10.15.19.82/24 dev usb0 2>/dev/null
+ip route add default via 10.15.19.1 dev usb0 2>/dev/null
+
+# Hand over to the rootfs on the cache partition (public, unencrypted; userdata
+# is Android-FBE and unreadable to us). Guarded at every step: any failure
+# falls through to the initramfs shell instead of leaving no console.
+mkdir -p /mnt
+if mount -t ext4 -o rw /dev/sdc64 /mnt 2>/dev/null && [ -x /mnt/void/sbin/init ]; then
+	echo "void: switching to /mnt/void" > /dev/kmsg 2>/dev/null
+	# switch_root requires the new root to be a mountpoint in its own right
+	mount --bind /mnt/void /mnt/void 2>/dev/null
+	if mount --move /dev /mnt/void/dev 2>/dev/null &&
+	   mount --move /proc /mnt/void/proc 2>/dev/null &&
+	   mount --move /sys /mnt/void/sys 2>/dev/null; then
+		exec switch_root /mnt/void /sbin/init
+	fi
+	echo "void: switch failed, staying on initramfs" > /dev/kmsg 2>/dev/null
+fi
 
 banner() {
 	echo
@@ -58,12 +85,13 @@ banner() {
 # the console we can actually type into
 (
 	while :; do
-		if [ -e /dev/ttyGS0 ]; then
+		for t in /dev/ttyGS*; do
+			[ -e "$t" ] || continue
 			{
 				banner
 				exec /bin/sh -i
-			} <>/dev/ttyGS0 >/dev/ttyGS0 2>&1
-		fi
+			} <>"$t" >"$t" 2>&1
+		done
 		sleep 1
 	done
 ) &

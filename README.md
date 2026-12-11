@@ -170,6 +170,46 @@ firmware download fails, that stub is the first place to look.
 `hydra-net` (menu: status, scan, connect, dhcp, ping) drives it with
 wpa_supplicant over wext, since gen4m is a full-MAC driver with no cfg80211.
 
+## Persistent root, and where it lives
+
+Android's `userdata` is FBE-encrypted on this device: the f2fs superblock is not
+readable, so the obvious place to keep a rootfs is not available. The `cache`
+partition (`/dev/sdc64`, ext4, 250 MB) is public, so that is where the rootfs
+goes:
+
+    apk add --root /mnt/void --initdb --allow-untrusted \
+        --repository http://dl-cdn.alpinelinux.org/alpine/v3.25/main \
+        --repository http://dl-cdn.alpinelinux.org/alpine/v3.25/community \
+        alpine-base
+
+then copy `/ko`, the helper scripts and `void-init` to `/sbin/init`. Init in the
+initramfs mounts the partition and hands over:
+
+    mount --bind /mnt/void /mnt/void     # switch_root needs a mountpoint
+    mount --move /dev /mnt/void/dev
+    mount --move /proc /mnt/void/proc
+    mount --move /sys /mnt/void/sys
+    exec switch_root /mnt/void /sbin/init
+
+**`switch_root` without the bind mount kills init.** It refuses a directory that
+is not itself a mountpoint, `exec` replaces PID 1 anyway, PID 1 exits and the
+kernel panics with `Attempted to kill init! exitcode=0x00000100`. Every step is
+guarded: if the mount or the handover fails, init falls through to the initramfs
+shell instead of leaving no console.
+
+Verified across a reboot: `df /` shows `/dev/sdc64`, `apk add nano` survives.
+
+## Networking
+
+The USB port carries NCM as well as ACM, so the phone has real internet over the
+cable: `usb0` is `10.15.19.82`, the host runs `tools/usb-net-host.sh` (address
+plus masquerade) and serves 10.15.19.1. NCM must be linked **before** the gadget
+is bound to a UDC, so it belongs in init, not in a shell command: doing it by
+hand takes down the console that issued it.
+
+With that up, `apk` works with 28k packages directly from Alpine's CDN, and
+`tools/push2.py` can move files over the console when there is no network.
+
 ## Next steps
 
 1. Decode the FT8057S report frames into real ABS_X/ABS_Y input events.
