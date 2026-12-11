@@ -175,6 +175,15 @@ firmware download fails, that stub is the first place to look.
 `hydra-net` (menu: status, scan, connect, dhcp, ping) drives it with
 wpa_supplicant over wext, since gen4m is a full-MAC driver with no cfg80211.
 
+Load order matters and is scripted in `tools/wifi-reload.sh`: `wmt_ccci_stub`
+before `wmt_drv` (the driver needs the shared-memory symbol), then
+`wmt_chrdev_wifi`, `wlan_drv_gen4m_6789`. The driver probes, maps the CSR block
+at 0x18000000, picks up `wifi@bf000000` and registers its WMT callback — but
+powering the chip on (`echo 1 > /dev/wmtWifi`) fails with
+`Queue is NULL, name: wmtd_worker_thread`. That is the CCCI stub biting: the WMT
+worker queue is built on shared memory the real modem driver would provide, so
+Wi-Fi needs either ECCCI support or a better stub before `wlan0` appears.
+
 ## Persistent root, and where it lives
 
 Android's `userdata` is FBE-encrypted on this device: the f2fs superblock is not
