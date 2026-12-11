@@ -105,6 +105,11 @@ boot)
 	cp drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko "$INITRD/ko/panel.ko"
 	cp drivers/input/touchscreen/ft8057s-spi.ko "$INITRD/ko/touch.ko"
 	cp drivers/spi/spi-mt65xx.ko "$INITRD/ko/spi-mt65xx.ko"
+	# the CONNSYS core is the one module with hand patches (EMI MPU, clock
+	# buffer); keep the built copy in the image so it is not shadowed by an
+	# older one on the rootfs
+	mkdir -p "$INITRD/ko/connsys"
+	cp drivers/mediatek/connectivity/common/wmt_drv.ko "$INITRD/ko/connsys/wmt_drv.ko"
 	rm -f arch/arm64/kernel/head.o vmlinux arch/arm64/boot/Image arch/arm64/boot/Image.gz
 	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz
 
