@@ -76,13 +76,19 @@ if [ -n "$ROOT" ]; then
 	[ -f /bin/wifi-up ] && cp /bin/wifi-up "$ROOT/bin/wifi-up" 2>/dev/null
 	[ -f /bin/show ] && cp /bin/show "$ROOT/bin/show" 2>/dev/null
 	[ -f /bin/fboot ] && cp /bin/fboot "$ROOT/bin/fboot" 2>/dev/null
+	# CONNSYS bring-up binary and the two firmware blobs the WMT driver asks for
+	[ -f /bin/wmt-init ] && cp /bin/wmt-init "$ROOT/bin/wmt-init" 2>/dev/null
+	if [ -d /fw ]; then
+		mkdir -p "$ROOT/lib/firmware"
+		cp -n /fw/*.bin "$ROOT/lib/firmware/" 2>/dev/null
+	fi
 	[ -f /void-init ] && cp /void-init "$ROOT/sbin/init" 2>/dev/null
 	# the template ships in the image; the real PSK is only ever on the rootfs
 	if [ -f /wpa_supplicant.conf ] && [ ! -f "$ROOT/etc/wpa_supplicant/wpa_supplicant.conf" ]; then
 		mkdir -p "$ROOT/etc/wpa_supplicant"
 		cp /wpa_supplicant.conf "$ROOT/etc/wpa_supplicant/wpa_supplicant.conf" 2>/dev/null
 	fi
-	chmod 755 "$ROOT/sbin/init" "$ROOT/bin/wifi-up" 2>/dev/null
+	chmod 755 "$ROOT/sbin/init" "$ROOT/bin/wifi-up" "$ROOT/bin/wmt-init" 2>/dev/null
 	mount --bind "$ROOT" "$ROOT" 2>/dev/null
 	if mount --move /dev "$ROOT/dev" 2>/dev/null &&
 	   mount --move /proc "$ROOT/proc" 2>/dev/null &&

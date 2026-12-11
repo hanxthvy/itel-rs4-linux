@@ -24,10 +24,14 @@ echo "-- firmware"
 for f in WIFI_RAM_CODE_soc2_2_1d_1.bin WIFI_RAM_CODE_soc2_2_1e_1.bin \
 	 soc2_2_ram_bt_1d_1_hdr.bin soc2_2_ram_bt_1e_1_hdr.bin \
 	 soc2_2_ram_mcu_1d_1_hdr.bin soc2_2_ram_mcu_1e_1_hdr.bin \
+	 soc2_2_ram_wifi_1d_1_hdr.bin soc2_2_ram_wifi_1e_1_hdr.bin \
 	 WMT_SOC.cfg BT_FW.cfg; do
 	wget -T 15 -q "$H/q25/firmware/$f" -O "/lib/firmware/$f" && echo "  $f" || echo "  $f GAGAL"
 done
 wget -T 15 -q "$H/q25/firmware/WIFI" -O /lib/firmware/WIFI 2>/dev/null
+
+# some paths in the CONNSYS driver open /vendor/firmware
+mkdir -p /vendor && ln -sfn /lib/firmware /vendor/firmware
 
 echo "-- insmod"
 for m in wmt_ccci_stub wmt_drv wmt_chrdev_wifi connfem connadp btif_drv bt_drv_connac1x wlan_drv_gen4m_6789; do
@@ -36,6 +40,9 @@ for m in wmt_ccci_stub wmt_drv wmt_chrdev_wifi connfem connadp btif_drv bt_drv_c
 	insmod "/ko/connsys/$m.ko" 2>/dev/null && echo ok || echo "gagal"
 done
 
-sleep 3
+sleep 2
+echo "-- connsys init"
+[ -x /bin/wmt-init ] && /bin/wmt-init 2>&1 | tail -3
+
 echo "-- hasil"
 ip link show wlan0 2>/dev/null | head -2 || echo "  wlan0 belum ada"

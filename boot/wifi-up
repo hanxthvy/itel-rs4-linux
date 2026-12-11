@@ -20,8 +20,15 @@ for m in $MODS; do
 	fi
 done
 
-# the chip stays powered down until userspace asks for it; 1 = on, 0 = off
-[ -e /dev/wmtWifi ] && echo 1 > /dev/wmtWifi 2>/dev/null
+# CONNSYS is not a one-write device: Android runs wmt_loader + wmt_launcher,
+# and /bin/wmt-init is the port of that sequence (hardware init, module probe,
+# chip config, power-on, NVRAM, enable). A bare write of "1" cannot work
+# because nothing has run the hardware-init and power-on ioctls first.
+if [ -x /bin/wmt-init ]; then
+	/bin/wmt-init
+else
+	[ -e /dev/wmtWifi ] && echo 1 > /dev/wmtWifi 2>/dev/null
+fi
 
 # the WMT worker cannot queue the request yet, so retry a few times before
 # deciding wlan0 is missing
