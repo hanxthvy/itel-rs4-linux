@@ -23,7 +23,7 @@
 #include <linux/platform_device.h>
 #include <linux/version.h>
 
-#include "include/panel-s666ln-ft8057s.h"
+#include "panel-s666ln-ft8057s.h"
 
 #ifndef MIPI_DSI_MODE_EOT_PACKET
 #define MIPI_DSI_MODE_EOT_PACKET MIPI_DSI_MODE_NO_EOT_PACKET
@@ -39,7 +39,7 @@
 /*add by hodafone begin*/
 #include <linux/proc_fs.h> 
 #include <linux/seq_file.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/of.h>
 #define PROC_NAME	"hodafone_lcm"
 static struct proc_dir_entry *lcm_proc_entry;
@@ -65,6 +65,9 @@ struct hodafone_lcm {
 };
 
 static struct hodafone_lcm *mlocalctx = NULL;
+
+struct hodafone_lcm;
+static void lcm_dcs_write(struct hodafone_lcm *ctx, const void *data, size_t len);
 
 #define lcm_dcs_write_seq(ctx, seq...)                                         \
 	({                                                                     \
@@ -95,7 +98,7 @@ static int is_board_q20_v12(struct hodafone_lcm *ctx) {
 	return 0;
 }
 
-#if 0
+#if 1
 static void lcm_dcs_write(struct hodafone_lcm *ctx, const void *data, size_t len)
 {
 	struct mipi_dsi_device *dsi = to_mipi_dsi_device(ctx->dev);
@@ -591,8 +594,8 @@ static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connecto
 	mode->type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED;
 	drm_mode_probed_add(connector, mode);
 
-	connector->display_info.width_mm = 62;
-	connector->display_info.height_mm = 62;
+	connector->display_info.width_mm = 68;
+	connector->display_info.height_mm = 152;
 
 	return 1;
 }

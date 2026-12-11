@@ -37,6 +37,12 @@ static int spi_speed_param = 8000000;
 static int probe_reg = FT_REG_CHIP_ID;
 static int probe_len = 3;
 static int poll_attempts = 20;
+static int report_dumps;		/* N reads of the report register after probe */
+static int report_reg = 0x00;
+static int report_len = 16;
+module_param_named(reports, report_dumps, int, 0644);
+module_param_named(rreg, report_reg, int, 0644);
+module_param_named(rlen, report_len, int, 0644);
 module_param_named(poll, poll_attempts, int, 0644);
 module_param_named(reg, probe_reg, int, 0644);
 module_param_named(len, probe_len, int, 0644);
@@ -183,6 +189,14 @@ static int ft8057s_probe(struct spi_device *spi)
 					"ft8057s", ts);
 	if (ret)
 		return dev_err_probe(dev, ret, "irq request failed\n");
+
+	for (int i = 0; i < report_dumps; i++) {
+		u8 rep[32] = { 0 };
+		int n = report_len > (int)sizeof(rep) ? (int)sizeof(rep) : report_len;
+		ret = ft_read(ts, report_reg, rep, n);
+		dev_info(dev, "rep %02d hdr %*ph data %*ph\n", i, 7, ts->buf, n, rep);
+		msleep(30);
+	}
 
 	spi_set_drvdata(spi, ts);
 	dev_info(dev, "probed, irq %d\n", irq);

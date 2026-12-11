@@ -30,7 +30,7 @@
 #ifdef ENALE_DSC
 #define DATA_RATE                   525
 #else
-#define DATA_RATE                   1140
+#define DATA_RATE                   1292
 #endif
 
 #define HSA                         4
@@ -39,9 +39,9 @@
 #define VBP                         28
 
 /*Parameter setting for mode 0 Start*/
-#define MODE_0_FPS                  120
-#define MODE_0_VFP                  338
-#define MODE_0_HFP                  52
+#define MODE_0_FPS                  60
+#define MODE_0_VFP                  2345
+#define MODE_0_HFP                  64
 #define MODE_0_DATA_RATE            DATA_RATE*2
 /*Parameter setting for mode 0 End*/
 

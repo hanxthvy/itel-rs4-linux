@@ -1342,25 +1342,6 @@
 	};
 };
 
-/* FT8057S touch: the vendor DT does not describe the SPI0 pinmux, so the bus
- * stays disabled until those pins are read back from the device. */
-&spi0 {
-	#address-cells = <1>;
-	#size-cells = <0>;
-	status = "disabled";
-
-	touchscreen@0 {
-		compatible = "focaltech,ft8057s";
-		reg = <0>;
-		spi-max-frequency = <25000000>;
-		interrupt-parent = <&pio>;
-		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
-		reset-gpios = <&pio 152 GPIO_ACTIVE_HIGH>;
-		panel = <&panel>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&ctp_pins_eint_as_int &ctp_pins_rst_output1>;
-	};
-};
 
 &pio {
 	spi0_touch_pins: spi0-touch-pins {
@@ -1452,6 +1433,8 @@
 	ctp_pins_eint_as_int: ctp_pins_eint_as_int@0 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			input-enable;
+			bias-pull-up;
 			slew-rate = <0>;
 		};
 	};
