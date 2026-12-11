@@ -20,6 +20,43 @@ banner() {
 	echo
 }
 
+# A console shell is only alive if its stdin still resolves to the tty it was
+# started for. A resize loop cannot tell a working shell from a tty with no
+# reader: the tty keeps echoing, the box looks healthy, and nothing answers.
+# That is exactly how this console was lost, twice.
+spawn_console() {
+	t=$1
+	pid=""
+
+	[ -e "$t" ] || return 0
+	pid=$(cat "/run/sh.${t##*/}.pid" 2>/dev/null)
+	if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null &&
+	   [ "$(readlink "/proc/$pid/fd/0" 2>/dev/null)" = "$t" ]; then
+		return 0
+	fi
+	[ -n "$pid" ] && kill -9 "$pid" 2>/dev/null
+
+	banner > "$t" 2>/dev/null
+	sh <"$t" >"$t" 2>&1 &
+	echo $! > "/run/sh.${t##*/}.pid"
+}
+
+# The network shell is the way back in when the console misbehaves, so it starts
+# before anything else can break and is watched with the same rigour. telnetd is
+# not in this busybox; nc is.
+spawn_net_shell() {
+	pid=$(cat /run/net-shell.pid 2>/dev/null)
+	[ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 0
+
+	(
+		while :; do
+			nc -l -p 23 -e /bin/sh 2>/dev/null
+			sleep 1
+		done
+	) >/dev/null 2>&1 &
+	echo $! > /run/net-shell.pid
+}
+
 # Every driver this machine needs is a module, and nothing else loads them:
 # the SPI controller before touch (touch binds to spi0.0), panel from the
 # initramfs init, charger last because it can wedge I2C6 on a bad probe.
@@ -30,42 +67,29 @@ done
 dmesg > /dev/tty1 2>/dev/null
 banner > /dev/tty1 2>/dev/null
 
-# A network shell first, so a broken console can never lock us out of the
-# machine again. busybox telnetd, no password, usb0 only.
-if command -v telnetd >/dev/null 2>&1; then
-	(telnetd -l /bin/sh -p 23 >/dev/null 2>&1 &)
-fi
+spawn_net_shell
 
 # Wi-Fi in the background: it must never delay a usable shell.
 if [ -x /bin/wifi-up ]; then
 	/bin/wifi-up > /run/wifi.log 2>&1 &
 fi
 
-# One supervisor per tty: after the gadget re-registers the live console can be
-# ttyGS1, and a loop that stops at ttyGS0 leaves a shell on a dead tty.
-# plain redirection: "sh -i" and cttyhack both left the tty with no reader,
-# and a console that echoes but answers nothing is worse than the warning.
 for t in /dev/ttyGS0 /dev/ttyGS1 /dev/ttyGS2; do
-	(
-		while :; do
-			if [ -e "$t" ]; then
-				banner > "$t" 2>/dev/null
-				sh <"$t" >"$t" 2>&1
-			fi
-			sleep 2
-		done
-	) &
+	spawn_console "$t"
 done
 
-# the phone's own screen gets a shell too; this used to sit after a blocking
-# wait and therefore never ran
+# the phone's own screen gets a shell too
 (
 	while :; do
-		if [ -e /dev/tty1 ]; then
-			setsid sh -c 'exec sh </dev/tty1 >/dev/tty1 2>&1'
-		fi
+		[ -e /dev/tty1 ] && setsid sh -c 'exec sh </dev/tty1 >/dev/tty1 2>&1'
 		sleep 5
 	done
 ) &
 
-wait
+while :; do
+	spawn_net_shell
+	for t in /dev/ttyGS0 /dev/ttyGS1 /dev/ttyGS2; do
+		spawn_console "$t"
+	done
+	sleep 15
+done

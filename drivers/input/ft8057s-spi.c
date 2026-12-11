@@ -34,9 +34,9 @@
 
 static int spi_mode_param = 3;
 static int spi_speed_param = 8000000;
-static int probe_reg = FT_REG_CHIP_ID;
-static int probe_len = 3;
-static int poll_attempts = 20;
+static int probe_reg = 0x90;
+static int probe_len = 4;
+static int poll_attempts = 30;
 static int report_dumps;		/* N reads of the report register after probe */
 static int report_reg = 0x00;
 static int report_len = 16;
@@ -148,7 +148,11 @@ static int ft8057s_probe(struct spi_device *spi)
 
 	for (int i = 0; i < poll_attempts; i++) {
 		ret = ft_read(ts, probe_reg, ts->buf + FT_HDR_LEN, probe_len);
-		if (!ret && ts->buf[FT_HDR_LEN] && ts->buf[FT_HDR_LEN] != 0xff)
+		/* 0xef is what an un-ready chip returns (the bus floats high); it
+		 * looked like a valid id and made the driver give up at 3 s, before
+		 * the panel rail is up. Treat it as "not yet". */
+		if (!ret && ts->buf[FT_HDR_LEN] != 0x00 &&
+		    ts->buf[FT_HDR_LEN] != 0xff && ts->buf[FT_HDR_LEN] != 0xef)
 			break;
 		msleep(100);
 	}
