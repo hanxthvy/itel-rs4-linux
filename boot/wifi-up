@@ -1,0 +1,28 @@
+#!/bin/sh
+# wifi-up - load the MT6631 CONNSYS stack and bring wlan0 up.
+#
+# Order matters: the CONNSYS core (wmt_drv) exports what the WLAN driver needs,
+# and the adapter sits between them. The CCCI stub only exists because modem
+# support is not ported yet.
+D=${D:-/ko/connsys}
+MODS="wmt_ccci_stub wmt_drv wmt_chrdev_wifi connfem connadp btif_drv bt_drv_connac1x wlan_drv_gen4m_6789"
+
+for m in $MODS; do
+	[ -e "$D/$m.ko" ] || continue
+	if lsmod 2>/dev/null | grep -q "^$m "; then
+		continue
+	fi
+	printf '%-22s ' "$m"
+	if insmod "$D/$m.ko" 2>/dev/null; then
+		echo ok
+	else
+		echo "gagal"
+	fi
+done
+
+sleep 2
+if ip link show wlan0 >/dev/null 2>&1; then
+	echo "wlan0 siap"
+else
+	echo "wlan0 belum muncul, cek dmesg | grep -i -E 'wlan|conninfra|wmt'"
+fi

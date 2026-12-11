@@ -153,6 +153,23 @@ the rx buffer. `drivers/input/ft8057s-spi.c` stops deliberately at probing,
 resetting, and dumping raw report frames: the coordinate layout is read off the
 hardware (`dmesg` while a finger is on the glass), not invented.
 
+## Wi-Fi (MT6631 / CONNSYS)
+
+Ported from the Q25 tree's out-of-tree MediaTek modules, built in-tree against
+this kernel: `wmt_drv`, `wmt_chrdev_wifi`, `connfem`, `connadp`, `btif_drv`,
+`bt_drv_connac1x`, `wlan_drv_gen4m_6789`. The build needs `_HIF_AXI` (not SDIO),
+`CONFIG_MTK_COMBO_WIFI_HIF=axi`, and the vendor headers' own include order;
+`boot/wifi-up` loads them in dependency order.
+
+The stack expects the modem driver (ECCCI) to own the shared-memory window it
+uses for firmware download. Modem support is not ported, so `wmt_ccci_stub.c`
+provides that one symbol and reports no memory rather than dragging the whole
+modem stack in. Wi-Fi bring-up therefore needs checking on hardware: if the
+firmware download fails, that stub is the first place to look.
+
+`hydra-net` (menu: status, scan, connect, dhcp, ping) drives it with
+wpa_supplicant over wext, since gen4m is a full-MAC driver with no cfg80211.
+
 ## Next steps
 
 1. Decode the FT8057S report frames into real ABS_X/ABS_Y input events.
