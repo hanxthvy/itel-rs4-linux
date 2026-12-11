@@ -1,11 +1,11 @@
 #!/bin/sh
-# /sbin/init for the Void rootfs on the cache partition.
+# /sbin/init for the Void rootfs on the UFS.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 hostname void 2>/dev/null
 mount -t proc proc /proc 2>/dev/null
 mount -t sysfs sys /sys 2>/dev/null
 mount -t devtmpfs dev /dev 2>/dev/null
-mkdir -p /dev/pts /run
+mkdir -p /dev/pts /run /var/run
 mount -t devpts devpts /dev/pts 2>/dev/null
 mount -t tmpfs tmpfs /run 2>/dev/null
 
@@ -13,20 +13,38 @@ banner() {
 	echo
 	echo "=================================================="
 	echo " Void Linux - itel RS4 (S666LN) - $(uname -r)"
-	echo " root: persistent, $(df -h / | awk 'NR==2{print $2" on "$1}')"
+	echo " root: persistent, $(df -h / | awk 'NR==2{print $2" on " $1}')"
 	echo " net: $(ip -br a show usb0 2>/dev/null | awk '{print $3}')"
 	echo " apk: $(apk info 2>/dev/null | wc -l) packages"
 	echo "=================================================="
 	echo
 }
 
-# the kernel log from before fbcon took over; the ring buffer survives the switch
-dmesg > /dev/tty1 2>/dev/null
+# Every driver this machine needs is a module, and nothing else loads them:
+# the SPI controller before touch (touch binds to spi0.0), panel from the
+# initramfs init, charger last because it can wedge I2C6 on a bad probe.
+for m in spi-mt65xx touch; do
+	[ -e "/ko/$m.ko" ] && insmod "/ko/$m.ko" 2>/dev/null
+done
 
+dmesg > /dev/tty1 2>/dev/null
 banner > /dev/tty1 2>/dev/null
 
-# one supervisor per tty: after the gadget re-registers the live console can be
-# ttyGS1, and a loop that stops at ttyGS0 keeps a shell on a dead tty.
+# A network shell first, so a broken console can never lock us out of the
+# machine again. busybox telnetd, no password, usb0 only.
+if command -v telnetd >/dev/null 2>&1; then
+	(telnetd -l /bin/sh -p 23 >/dev/null 2>&1 &)
+fi
+
+# Wi-Fi in the background: it must never delay a usable shell.
+if [ -x /bin/wifi-up ]; then
+	/bin/wifi-up > /run/wifi.log 2>&1 &
+fi
+
+# One supervisor per tty: after the gadget re-registers the live console can be
+# ttyGS1, and a loop that stops at ttyGS0 leaves a shell on a dead tty.
+# plain redirection: "sh -i" and cttyhack both left the tty with no reader,
+# and a console that echoes but answers nothing is worse than the warning.
 for t in /dev/ttyGS0 /dev/ttyGS1 /dev/ttyGS2; do
 	(
 		while :; do
@@ -38,9 +56,16 @@ for t in /dev/ttyGS0 /dev/ttyGS1 /dev/ttyGS2; do
 		done
 	) &
 done
-wait
 
-while :; do
-	[ -e /dev/tty1 ] && setsid sh -c 'exec sh </dev/tty1 >/dev/tty1 2>&1'
-	sleep 5
-done
+# the phone's own screen gets a shell too; this used to sit after a blocking
+# wait and therefore never ran
+(
+	while :; do
+		if [ -e /dev/tty1 ]; then
+			setsid sh -c 'exec sh </dev/tty1 >/dev/tty1 2>&1'
+		fi
+		sleep 5
+	done
+) &
+
+wait

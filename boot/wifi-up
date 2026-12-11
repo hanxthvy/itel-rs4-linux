@@ -1,28 +1,48 @@
 #!/bin/sh
-# wifi-up - load the MT6631 CONNSYS stack and bring wlan0 up.
+# wifi-up - load the MT6631 CONNSYS stack, power the chip on, join "kasir".
 #
-# Order matters: the CONNSYS core (wmt_drv) exports what the WLAN driver needs,
-# and the adapter sits between them. The CCCI stub only exists because modem
-# support is not ported yet.
+# Order matters: wmt_drv needs the shared-memory symbol the CCCI stub exports,
+# and the WLAN driver needs wmt_drv. The stub only exists because modem support
+# is not ported; it is also why power-on still fails (see README).
 D=${D:-/ko/connsys}
 MODS="wmt_ccci_stub wmt_drv wmt_chrdev_wifi connfem connadp btif_drv bt_drv_connac1x wlan_drv_gen4m_6789"
 
 for m in $MODS; do
 	[ -e "$D/$m.ko" ] || continue
-	if lsmod 2>/dev/null | grep -q "^$m "; then
-		continue
-	fi
-	printf '%-22s ' "$m"
-	if insmod "$D/$m.ko" 2>/dev/null; then
-		echo ok
-	else
-		echo "gagal"
-	fi
+	lsmod 2>/dev/null | grep -q "^$m " && continue
+	insmod "$D/$m.ko" 2>/dev/null || echo "wifi: $m gagal"
 done
 
-sleep 2
-if ip link show wlan0 >/dev/null 2>&1; then
-	echo "wlan0 siap"
-else
-	echo "wlan0 belum muncul, cek dmesg | grep -i -E 'wlan|conninfra|wmt'"
+# the chip stays powered down until userspace asks for it; 1 = on, 0 = off
+[ -e /dev/wmtWifi ] && echo 1 > /dev/wmtWifi 2>/dev/null
+
+# the WMT worker cannot queue the request yet, so retry a few times before the
+# rest of the script decides wlan0 is missing
+i=0
+while [ $i -lt 5 ]; do
+	ip link show wlan0 >/dev/null 2>&1 && break
+	sleep 2
+	i=$((i + 1))
+done
+
+if ! ip link show wlan0 >/dev/null 2>&1; then
+	echo "wifi: wlan0 tidak muncul"
+	exit 1
+fi
+
+ip link set wlan0 up
+
+# gen4m is a full-MAC driver without cfg80211, so wpa_supplicant must use wext
+if [ -x /usr/sbin/wpa_supplicant ] && [ -f /etc/wpa_supplicant/wpa_supplicant.conf ]; then
+	pgrep -f "wpa_supplicant.*wlan0" >/dev/null 2>&1 ||
+		wpa_supplicant -B -Dwext -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf
+
+	i=0
+	while [ $i -lt 20 ]; do
+		iwconfig wlan0 2>/dev/null | grep -q "ESSID:\"kasir\"" && break
+		sleep 1
+		i=$((i + 1))
+	done
+
+	udhcpc -i wlan0 -b -q -t 5 2>/dev/null
 fi

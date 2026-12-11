@@ -51,6 +51,9 @@
 		ranges;
 
 		stdout-path = "serial0:921600n1";
+		/* marker: if this shows up in /proc/device-tree, the kernel is
+		 * running the DTB built from this file and not the vendor's */
+		hydra,dtb = "repo";
 		bootargs = "console=tty0 ignore_loglevel loglevel=7 rdinit=/init panic=10 clk_ignore_unused pd_ignore_unused arm64.nomte ramoops.mem_address=0x48090000 ramoops.mem_size=0xcf000 ramoops.record_size=0x10000 ramoops.console_size=0x40000 vt.global_cursor_default=0";
 		atag,boot = <0x10000000 0x2080041 0x00 0x2000000>;
 		atag,chipid = <0x18000000 0x8120000 0x8a0000 0xca0000 0x00>;

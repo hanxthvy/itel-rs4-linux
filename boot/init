@@ -68,8 +68,18 @@ fi
 
 if [ -n "$ROOT" ]; then
 	echo "void: switching to $ROOT" > /dev/kmsg 2>/dev/null
+	# The initramfs is the source of truth for modules and boot scripts: a /ko
+	# on the rootfs that is older than the kernel silently breaks every driver
+	# ("unknown parameter" was the clue). Merge, so connsys modules that only
+	# live on the rootfs survive.
+	[ -d /ko ] && cp -a /ko/. "$ROOT/ko/" 2>/dev/null
+	[ -f /bin/wifi-up ] && cp /bin/wifi-up "$ROOT/bin/wifi-up" 2>/dev/null
+	[ -f /bin/show ] && cp /bin/show "$ROOT/bin/show" 2>/dev/null
+	[ -f /bin/fboot ] && cp /bin/fboot "$ROOT/bin/fboot" 2>/dev/null
 	[ -f /void-init ] && cp /void-init "$ROOT/sbin/init" 2>/dev/null
-	chmod 755 "$ROOT/sbin/init" 2>/dev/null
+	[ -f /wpa_supplicant.conf ] && mkdir -p "$ROOT/etc/wpa_supplicant" &&
+		cp /wpa_supplicant.conf "$ROOT/etc/wpa_supplicant/wpa_supplicant.conf" 2>/dev/null
+	chmod 755 "$ROOT/sbin/init" "$ROOT/bin/wifi-up" 2>/dev/null
 	mount --bind "$ROOT" "$ROOT" 2>/dev/null
 	if mount --move /dev "$ROOT/dev" 2>/dev/null &&
 	   mount --move /proc "$ROOT/proc" 2>/dev/null &&
