@@ -14,7 +14,7 @@ import os
 import re
 import sys
 
-Q25 = os.environ.get("Q25", "/root/.hermes/cache/scratch/rs4/q25")
+Q25 = os.environ.get("Q25", "/root/q25-work/q25")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DTS = os.path.join(ROOT, "devicetree/mt6789-itel-s666ln.dts")
 PAT = os.path.join(Q25, "patches/mt6789-soc")

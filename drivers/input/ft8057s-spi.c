@@ -53,7 +53,8 @@ struct ft8057s {
 	struct spi_device *spi;
 	struct input_dev *input;
 	struct gpio_desc *reset_gpio;
-	u8 buf[FT_HDR_LEN + 64];
+	u8 tx[FT_HDR_LEN + 64];
+	u8 buf[FT_HDR_LEN + 64];	/* rx: the controller writes here */
 	int last_slot;
 	bool read_cmd;
 };
@@ -61,8 +62,10 @@ struct ft8057s {
 static int ft_xfer(struct ft8057s *ts, u8 reg, void *data, size_t len,
 		   size_t rx_len)
 {
+	/* tx and rx must not alias: spi-mt65xx can hand the buffers to the DMA
+	 * engine, which would read back what it is writing. */
 	struct spi_transfer xfer = {
-		.tx_buf = ts->buf,
+		.tx_buf = ts->tx,
 		.rx_buf = ts->buf,
 		/* the vendor clocks two extra bytes past the payload */
 		.len = FT_HDR_LEN + max(len, rx_len) + 2,
@@ -70,14 +73,15 @@ static int ft_xfer(struct ft8057s *ts, u8 reg, void *data, size_t len,
 	u8 *out = ts->buf + FT_HDR_LEN;
 	int ret;
 
+	memset(ts->tx, 0, xfer.len);
 	memset(ts->buf, 0, xfer.len);
-	ts->buf[0] = reg;
+	ts->tx[0] = reg;
 	if (ts->read_cmd)
-		ts->buf[1] = 0xa0;
-	ts->buf[2] = (len >> 8) & 0xff;
-	ts->buf[3] = len & 0xff;
-	if (data && len)
-		memcpy(out, data, len);
+		ts->tx[1] = 0xa0;
+	ts->tx[2] = (len >> 8) & 0xff;
+	ts->tx[3] = len & 0xff;
+	if (data && len && !ts->read_cmd)
+		memcpy(ts->tx + FT_HDR_LEN, data, len);
 
 	ret = spi_sync_transfer(ts->spi, &xfer, 1);
 	if (ret)

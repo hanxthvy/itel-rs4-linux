@@ -1351,9 +1351,17 @@
 		pins-spi {
 			pinmux = <PINMUX_GPIO30__FUNC_SPI0_CLK>,
 			         <PINMUX_GPIO31__FUNC_SPI0_CSB>,
-			         <PINMUX_GPIO32__FUNC_SPI0_MO>,
-			         <PINMUX_GPIO33__FUNC_SPI0_MI>;
+			         <PINMUX_GPIO32__FUNC_SPI0_MO>;
 			drive-strength = <8>;
+		};
+
+		/* MI is the only input on this bus. Without input-enable the pad stays
+		 * in its reset state; the pull-up keeps it defined while the chip is
+		 * not driving the line. */
+		pins-miso {
+			pinmux = <PINMUX_GPIO33__FUNC_SPI0_MI>;
+			input-enable;
+			bias-pull-up;
 		};
 	};
 
@@ -1765,5 +1773,7 @@
 		interrupt-parent = <&pio>;
 		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
 		reset-gpios = <&pio 152 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ctp_pins_eint_as_int>;
 	};
 };

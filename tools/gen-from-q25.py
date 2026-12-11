@@ -391,6 +391,13 @@ def patch_panel(src, init):
 def main():
     dts = patch_dts(open(DTS_IN).read())
     os.makedirs(os.path.dirname(DTS_OUT), exist_ok=True)
+    # This generator emits a board layer from the Q25 template and knows nothing
+    # about the edits made since (pinctrl groups, touch node, bootargs). Writing
+    # it silently would undo them, which is exactly what happened once.
+    if os.path.exists(DTS_OUT) and "--force" not in sys.argv:
+        raise SystemExit("REFUSING to overwrite %s: it has hand edits. "
+                         "Re-run with --force if you really mean to regenerate."
+                         % DTS_OUT)
     open(DTS_OUT, "w").write(dts)
 
     init = open(INIT).read() if os.path.exists(INIT) else ""
