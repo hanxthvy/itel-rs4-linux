@@ -32,6 +32,11 @@
 #define FT_REPORT_LEN		(2 + FT_MAX_TOUCH * 6)
 #define FT_REG_CHIP_ID		0xa3
 
+static int spi_mode_param;
+static int spi_speed_param = 8000000;
+module_param_named(mode, spi_mode_param, int, 0644);
+module_param_named(speed, spi_speed_param, int, 0644);
+
 struct ft8057s {
 	struct spi_device *spi;
 	struct input_dev *input;
@@ -47,7 +52,8 @@ static int ft_xfer(struct ft8057s *ts, u8 reg, void *data, size_t len,
 	struct spi_transfer xfer = {
 		.tx_buf = ts->buf,
 		.rx_buf = ts->buf,
-		.len = FT_HDR_LEN + max(len, rx_len),
+		/* the vendor clocks two extra bytes past the payload */
+		.len = FT_HDR_LEN + max(len, rx_len) + 2,
 	};
 	u8 *out = ts->buf + FT_HDR_LEN;
 	int ret;
@@ -111,27 +117,30 @@ static int ft8057s_probe(struct spi_device *spi)
 		return -ENOMEM;
 	ts->spi = spi;
 
-	spi->mode = SPI_MODE_0;
+	spi->mode = spi_mode_param;
 	spi->bits_per_word = 8;
-	spi->max_speed_hz = 8000000;
+	spi->max_speed_hz = spi_speed_param;
 	ret = spi_setup(spi);
 	if (ret)
 		return dev_err_probe(dev, ret, "spi_setup failed\n");
 
-	ts->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
+	/* reset is ACTIVE_LOW: OUT_HIGH asserts it, 0 releases it */
+	ts->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 	if (IS_ERR(ts->reset_gpio))
 		return dev_err_probe(dev, PTR_ERR(ts->reset_gpio), "no reset gpio\n");
 
-	/* vendor timings: reset held 20 ms, settle 200 ms */
+	/* vendor timings: reset asserted 20 ms, then released, settle 200 ms */
 	msleep(20);
-	gpiod_set_value_cansleep(ts->reset_gpio, 1);
+	gpiod_set_value_cansleep(ts->reset_gpio, 0);
 	msleep(200);
 
-	ret = ft_read(ts, FT_REG_CHIP_ID, id, 1);
+	ret = ft_read(ts, FT_REG_CHIP_ID, ts->buf + FT_HDR_LEN, 3);
 	if (ret) {
 		dev_err(dev, "chip id read failed: %d\n", ret);
 		return ret;
 	}
+	dev_info(dev, "chip id probe raw %*ph\n", 12, ts->buf);
+	memcpy(id, ts->buf + FT_HDR_LEN, 2);
 	dev_info(dev, "chip id 0x%02x\n", id[0]);
 
 	input = devm_input_allocate_device(dev);

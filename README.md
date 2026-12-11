@@ -149,9 +149,14 @@ is a 7 byte header
     [0] reg   [1] 0   [2:4] length BE   [4:7] 0     then payload
 
 and a read clocks the payload back in the same transfer, landing at offset 7 of
-the rx buffer. `drivers/input/ft8057s-spi.c` stops deliberately at probing,
-resetting, and dumping raw report frames: the coordinate layout is read off the
-hardware (`dmesg` while a finger is on the glass), not invented.
+the rx buffer. `drivers/input/ft8057s-spi.c` stops deliberately at probing, resetting, and
+dumping raw frames. On this device the driver binds, IRQ 24 is wired, pins
+30-33 are confirmed muxed to spi0 — and every read still comes back as twelve
+zero bytes, including the chip id. So the bus is right and the IC is not
+answering: the remaining suspects are the touch IC's supply or strap, or a
+protocol detail (the vendor checks byte 3 of the rx buffer for 0xa0 as a
+validity mark). The reset line is `ACTIVE_LOW`; asserting it means a *physical
+low*, which is the opposite of what a plain `GPIOD_OUT_LOW` does.
 
 ## Wi-Fi (MT6631 / CONNSYS)
 

@@ -51,7 +51,7 @@
 		ranges;
 
 		stdout-path = "serial0:921600n1";
-		bootargs = "console=tty0 quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=auto vt.global_cursor_default=0 panic=10 clk_ignore_unused pd_ignore_unused ramoops.mem_address=0x48090000 ramoops.mem_size=0xcf000 ramoops.record_size=0x1000 ramoops.console_size=0x40000 ramoops.ftrace_size=0 ramoops.pmsg_size=0 arm64.nomte";
+		bootargs = "console=tty0 ignore_loglevel loglevel=7 rdinit=/init panic=10 clk_ignore_unused pd_ignore_unused arm64.nomte ramoops.mem_address=0x48090000 ramoops.mem_size=0xcf000 ramoops.record_size=0x10000 ramoops.console_size=0x40000 vt.global_cursor_default=0";
 		atag,boot = <0x10000000 0x2080041 0x00 0x2000000>;
 		atag,chipid = <0x18000000 0x8120000 0x8a0000 0xca0000 0x00>;
 		atag,masp = <0x58000000 0x66080041 0x11000000 0x22000000 0x00 0x00 0x46be1a9a 0x939bac1e 0x84107e 0xfb18ab69 0x31413532 0x41333637 0x43423132 0x43343538 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00>;
