@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
-"""Derive the itel RS4 (S666LN) port from the Zinwa SRC port.
+"""Derive the itel RS4 (S666LN) port from the source kernel tree (Zinwa Q25 port).
 
 Reads the SRC tree cloned from the SRC kernel tree and
 rewrites only the board layer: root properties, simple-framebuffer size,
