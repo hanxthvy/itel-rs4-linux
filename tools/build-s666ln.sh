@@ -14,10 +14,10 @@
 set -euo pipefail
 
 SRC=${SRC:-/root/s666ln-work/kernel}
-KSRC=${KSRC:-/root/s666ln-work/linux-7.3}
-INITRD=${INITRD:-/root/s666ln-work/initramfs}
+KSRC=${KSRC:-/root/s666ln-work/src/linux-7.3}
+INITRD=${INITRD:-/root/s666ln-work/rootfs/initramfs}
 VER=${VER:-7.3.3}
-TARBALL=${TARBALL:-/root/s666ln-work/linux-$VER.tar.xz}
+TARBALL=${TARBALL:-/root/s666ln-work/src/linux-7.3.3.tar.xz}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 CROSS=${CROSS:-aarch64-linux-gnu-}
 JOBS=${JOBS:-$(nproc)}

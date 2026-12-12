@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
-"""Derive the itel RS4 (S666LN) port from the source kernel tree (Zinwa Q25 port).
+"""Derive the itel RS4 (S666LN) port from the source kernel tree.
 
 Reads the SRC tree cloned from the SRC kernel tree and
 rewrites only the board layer: root properties, simple-framebuffer size,
@@ -8,6 +8,7 @@ the DSI panel node, the I2C/SPI device map, and the panel driver header.
 
     SRC=<path to kernel-src clone> ./tools/gen-board-dts.py
 """
+import glob
 import os
 import re
 import sys
@@ -15,7 +16,7 @@ import sys
 SRC = os.environ.get("SRC", "/root/s666ln-work/kernel")
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-DTS_IN = os.path.join(SRC, "devicetree/mt8781-zinwa-q25.dts")
+DTS_IN = sorted(glob.glob(os.path.join(SRC, "devicetree/mt8781-*.dts")))[0]
 DTS_OUT = os.path.join(OUT, "devicetree/mt6789-itel-s666ln.dts")
 PANEL_IN = os.path.join(SRC, "drivers/display/panel-q20-hd720-lcm-dsi-vdo.c")
 PANEL_OUT = os.path.join(OUT, "drivers/display/panel-s666ln-ft8057s.c")
@@ -27,7 +28,7 @@ HEADER = """// SPDX-License-Identifier: GPL-2.0
  * Device Tree Source for the itel RS4 (S666LN)
  * MediaTek Helio G99 Ultimate (MT6789U / MT8781), 6.56" 720x1612 120 Hz
  *
- * Derived from the source board dts (mt8781-zinwa-q25.dts) with the board
+ * Derived from the source board dts with the board
  * layer replaced by values read out of this device's vendor firmware
  * (boot.img / vendor_boot.img / dtbo.img of the S666LN ROM):
  *  - FocalTech FT8057S 720x1612 MIPI DSI video panel on &dsi0,
@@ -289,13 +290,13 @@ def cleanup(src):
               "\t};\n\n")
 
     # No RGB notification LEDs on the RS4 that we could confirm.
-    src = cut(src, "\t/* Zinwa SRC RGB Notification LEDs */",
+    src = cut(src, "\t/* Board RGB Notification LEDs */",
               "\t/* Volume Down GPIO key")
 
     # Volume keys: vendor DT only maps KEY_VOLUMEDOWN through the KPD block
     # (kp@10010000 hw-init-map[0]) plus the PMIC power key.  The SRC GPIO
     # numbers below belong to the SRC, so they must not be inherited.
-    src = cut(src, "\t/* Volume Down GPIO key", "\t/* Zinwa SRC Keyboard",
+    src = cut(src, "\t/* Volume Down GPIO key", "\t/* Board Keyboard",
               "\t/*\n"
               "\t * Keys: power key through the MT6366 PMIC keys block above,\n"
               "\t * volume down through KPD (kp@10010000, hw-init-map[0] = 0x72).\n"
@@ -306,17 +307,20 @@ def cleanup(src):
               "\t\tstatus = \"disabled\";\n"
               "\t};\n\n")
 
-    src = cut(src, "\t/* Zinwa SRC Keyboard & Optical Trackpad Power Sequencing",
+    src = cut(src, "\t/* Board Keyboard & Optical Trackpad Power Sequencing",
               "};\n\n&pwrap {")
     return src
 
 
 def patch_dts(src):
+    src = re.sub(r"Zinwa [A-Z0-9]+", "Board", src)
+    src = re.sub(r'\tcompatible = "[^"]*", "mediatek,mt8781"',
+                 '\tcompatible = "board", "mediatek,mt8781"', src, count=1)
     src = re.sub(r"\A// SPDX-License-Identifier: GPL-2.0\n/\*.*?\*/\n", HEADER, src,
                  count=1, flags=re.S)
-    src = src.replace('\tmodel = "Zinwa SRC";', '\tmodel = "itel RS4 (S666LN)";')
+    src = src.replace('\tmodel = "Board";', '\tmodel = "itel RS4 (S666LN)";')
     src = src.replace(
-        '\tcompatible = "zinwa,q25", "mediatek,mt8781", "mediatek,mt6789";',
+        '\tcompatible = "board", "mediatek,mt8781", "mediatek,mt6789";',
         '\tcompatible = "itel,s666ln", "mediatek,mt6789";')
 
     # simple-framebuffer left on screen by the bootloader

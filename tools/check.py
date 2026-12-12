@@ -10,6 +10,7 @@
 
 Usage: SRC=<source kernel tree> tools/check.py
 """
+import glob
 import os
 import re
 import sys
@@ -19,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DTS = os.path.join(ROOT, "devicetree/mt6789-itel-s666ln.dts")
 PAT = os.path.join(SRC, "patches/mt6789-soc")
 
-FORBIDDEN = ["zinwa,q25", "upm6922", "upm6722", "synaptics", "st21nfc",
+FORBIDDEN = ["upm6922", "upm6722", "synaptics", "st21nfc",
              "oca72", "bbqX0", "q20_v12"]
 
 fails = []
@@ -44,6 +45,13 @@ def labels_from_patches():
 
 def main():
     src = open(DTS).read()
+
+    # the source board's vendor prefix must not survive into our dts
+    dts_in = sorted(glob.glob(os.path.join(SRC, "devicetree/mt8781-*.dts")))
+    if dts_in:
+        m = re.search(r'compatible = "([^,"]+),', open(dts_in[0]).read())
+        if m and m.group(1) + "," in src:
+            fail("source vendor compatible %r in %s" % (m.group(1), os.path.basename(DTS)))
 
     for bad in FORBIDDEN:
         if bad in src:
