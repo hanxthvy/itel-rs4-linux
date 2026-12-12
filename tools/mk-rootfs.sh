@@ -2,12 +2,12 @@
 # Build the persistent root filesystem tarball that the initramfs installs into
 # the phone's userdata partition on first boot.
 #
-#   ./tools/mk-rootfs.sh /root/q25-work
+#   ./tools/mk-rootfs.sh /root/s666ln-work
 #
 # Needs, in the work dir: alpine-minirootfs.tar.gz, initramfs/{ko,bin,etc}, and
-# optionally q25/firmware for the CONNSYS blobs.
+# optionally kernel/firmware for the CONNSYS blobs.
 set -eu
-W=${1:-/root/q25-work}
+W=${1:-/root/s666ln-work}
 STAGE=$W/rootfs-stage
 OUT=$W/initramfs/rootfs.tar.gz
 
@@ -23,7 +23,7 @@ cp -a "$W/initramfs/sbin/wpa_supplicant" "$STAGE/sbin/" 2>/dev/null || true
 cp -a "$W/initramfs/usr/sbin/iw" "$W/initramfs/usr/sbin/iwlist" "$STAGE/usr/sbin/" 2>/dev/null || true
 
 mkdir -p "$STAGE/lib/firmware"
-[ -d "$W/q25/firmware" ] && cp -a "$W/q25/firmware/." "$STAGE/lib/firmware/" || true
+[ -d "$W/kernel/firmware" ] && cp -a "$W/kernel/firmware/." "$STAGE/lib/firmware/" || true
 
 cp "$W/initramfs/usr/lib/os-release" "$STAGE/etc/os-release"
 printf 'void\n' > "$STAGE/etc/hostname"

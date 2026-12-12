@@ -13,8 +13,8 @@ import struct
 import termios
 import time
 
-LOG = "/root/q25-work/console.log"
-IN = "/root/q25-work/console.in"
+LOG = "/root/s666ln-work/console.log"
+IN = "/root/s666ln-work/console.in"
 
 
 def newest():

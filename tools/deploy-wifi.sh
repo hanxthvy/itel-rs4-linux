@@ -26,9 +26,9 @@ for f in WIFI_RAM_CODE_soc2_2_1d_1.bin WIFI_RAM_CODE_soc2_2_1e_1.bin \
 	 soc2_2_ram_mcu_1d_1_hdr.bin soc2_2_ram_mcu_1e_1_hdr.bin \
 	 soc2_2_ram_wifi_1d_1_hdr.bin soc2_2_ram_wifi_1e_1_hdr.bin \
 	 WMT_SOC.cfg BT_FW.cfg; do
-	wget -T 15 -q "$H/q25/firmware/$f" -O "/lib/firmware/$f" && echo "  $f" || echo "  $f GAGAL"
+	wget -T 15 -q "$H/kernel/firmware/$f" -O "/lib/firmware/$f" && echo "  $f" || echo "  $f GAGAL"
 done
-wget -T 15 -q "$H/q25/firmware/WIFI" -O /lib/firmware/WIFI 2>/dev/null
+wget -T 15 -q "$H/kernel/firmware/WIFI" -O /lib/firmware/WIFI 2>/dev/null
 
 # some paths in the CONNSYS driver open /vendor/firmware
 mkdir -p /vendor && ln -sfn /lib/firmware /vendor/firmware

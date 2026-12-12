@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
-"""Derive the itel RS4 (S666LN) port from the Zinwa Q25 port.
+"""Derive the itel RS4 (S666LN) port from the Zinwa SRC port.
 
-Reads the Q25 tree cloned from github.com/wolf109909/zinwa-q25-linux and
+Reads the SRC tree cloned from the SRC kernel tree and
 rewrites only the board layer: root properties, simple-framebuffer size,
 the DSI panel node, the I2C/SPI device map, and the panel driver header.
 
-    Q25=<path to zinwa-q25-linux clone> ./tools/gen-from-q25.py
+    SRC=<path to kernel-src clone> ./tools/gen-board-dts.py
 """
 import os
 import re
 import sys
 
-Q25 = os.environ.get("Q25", "/root/.hermes/cache/scratch/rs4/q25")
+SRC = os.environ.get("SRC", "/root/s666ln-work/kernel")
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-DTS_IN = os.path.join(Q25, "devicetree/mt8781-zinwa-q25.dts")
+DTS_IN = os.path.join(SRC, "devicetree/mt8781-zinwa-q25.dts")
 DTS_OUT = os.path.join(OUT, "devicetree/mt6789-itel-s666ln.dts")
-PANEL_IN = os.path.join(Q25, "drivers/display/panel-q20-hd720-lcm-dsi-vdo.c")
+PANEL_IN = os.path.join(SRC, "drivers/display/panel-q20-hd720-lcm-dsi-vdo.c")
 PANEL_OUT = os.path.join(OUT, "drivers/display/panel-s666ln-ft8057s.c")
 HDR_OUT = os.path.join(OUT, "drivers/display/include/panel-s666ln-ft8057s.h")
 INIT = os.path.join(OUT, "drivers/display/include/s666ln-ft8057s-init.h")
@@ -27,7 +27,7 @@ HEADER = """// SPDX-License-Identifier: GPL-2.0
  * Device Tree Source for the itel RS4 (S666LN)
  * MediaTek Helio G99 Ultimate (MT6789U / MT8781), 6.56" 720x1612 120 Hz
  *
- * Derived from the Zinwa Q25 port (mt8781-zinwa-q25.dts) with the board
+ * Derived from the source board dts (mt8781-zinwa-q25.dts) with the board
  * layer replaced by values read out of this device's vendor firmware
  * (boot.img / vendor_boot.img / dtbo.img of the S666LN ROM):
  *  - FocalTech FT8057S 720x1612 MIPI DSI video panel on &dsi0,
@@ -235,7 +235,7 @@ def cut(src, start_marker, end_marker, replacement=""):
 
 def cleanup(src):
     # The DRM fbdev emulation allocates its scanout buffer from CMA, and the
-    # Q25 tree has no linux,cma node, so mediatek-drm fails with -ENOMEM
+    # SRC tree has no linux,cma node, so mediatek-drm fails with -ENOMEM
     # ("fbdev: Failed to setup emulation").  64 MB is plenty for 720x1612x4.
     if 'linux,cma' not in src:
         src = src.replace("\treserved-memory {\n\t\t#address-cells = <2>;\n\t\t#size-cells = <2>;\n\t\tranges;\n",
@@ -252,7 +252,7 @@ def cleanup(src):
                           "\t\t\tlinux,cma-default;\n"
                           "\t\t};\n", 1)
 
-    # Memory: 8 GB variant, same MTK layout as the Q25 (kernel starts 1 GB up).
+    # Memory: 8 GB variant, same MTK layout as the SRC (kernel starts 1 GB up).
     src = re.sub(r"\tmemory@40000000 \{\n\t\tdevice_type = \"memory\";\n\t\treg = <0 0x40000000 3 0x00000000>;\n",
                  "\t/* 8 GB board: LK maps DRAM from 0x40000000, 7 GB usable.\n"
                  "\t * TODO: confirm against /proc/iomem once the kernel boots. */\n"
@@ -260,20 +260,20 @@ def cleanup(src):
                  "\t\tdevice_type = \"memory\";\n"
                  "\t\treg = <0 0x40000000 1 0xC0000000>;\n", src)
     # No LK initrd: the bring-up kernel carries its own initramfs, so the
-    # Q25 addresses below would only point at garbage on this device.
+    # SRC addresses below would only point at garbage on this device.
     src = re.sub(r"\t\tlinux,initrd-start = .*\n\t\tlinux,initrd-end = .*\n", "", src)
 
-    """Drop the Q25-only board bits (keyboard MCU, RGB LEDs, keyboard keys)."""
+    """Drop the SRC-only board bits (keyboard MCU, RGB LEDs, keyboard keys)."""
     src = src.replace(" * PSCI CPU idle states (values from the stock q20_v12_factory DT). Only the",
                       " * PSCI CPU idle states (values from the S666LN vendor DT). Only the")
 
-    # Fuel gauge: the driver is Q25 specific (sense resistor + CAR tune + OCV).
+    # Fuel gauge: the driver is SRC specific (sense resistor + CAR tune + OCV).
     src = cut(src, "\t/*\n\t * MT6366 FGADC", "\t/* SoC AUXADC",
               "\t/*\n"
               "\t * Battery gauge: the S666LN vendor DT keeps the MT6366 FGADC\n"
-              "\t * coulomb counter inside the PMIC, same block as the Q25.\n"
+              "\t * coulomb counter inside the PMIC, same block as the SRC.\n"
               "\t * Vendor mtk_gauge values for this board: R_FG_VALUE = 5 mOhm,\n"
-              "\t * CAR_TUNE_VALUE = 100 x10 per mille. The Q25 driver reads them\n"
+              "\t * CAR_TUNE_VALUE = 100 x10 per mille. The SRC driver reads them\n"
               "\t * as properties, so the numbers are known; what is missing is the\n"
               "\t * battery OCV table for this cell.\n"
               "\t */\n"
@@ -289,13 +289,13 @@ def cleanup(src):
               "\t};\n\n")
 
     # No RGB notification LEDs on the RS4 that we could confirm.
-    src = cut(src, "\t/* Zinwa Q25 RGB Notification LEDs */",
+    src = cut(src, "\t/* Zinwa SRC RGB Notification LEDs */",
               "\t/* Volume Down GPIO key")
 
     # Volume keys: vendor DT only maps KEY_VOLUMEDOWN through the KPD block
-    # (kp@10010000 hw-init-map[0]) plus the PMIC power key.  The Q25 GPIO
-    # numbers below belong to the Q25, so they must not be inherited.
-    src = cut(src, "\t/* Volume Down GPIO key", "\t/* Zinwa Q25 Keyboard",
+    # (kp@10010000 hw-init-map[0]) plus the PMIC power key.  The SRC GPIO
+    # numbers below belong to the SRC, so they must not be inherited.
+    src = cut(src, "\t/* Volume Down GPIO key", "\t/* Zinwa SRC Keyboard",
               "\t/*\n"
               "\t * Keys: power key through the MT6366 PMIC keys block above,\n"
               "\t * volume down through KPD (kp@10010000, hw-init-map[0] = 0x72).\n"
@@ -306,7 +306,7 @@ def cleanup(src):
               "\t\tstatus = \"disabled\";\n"
               "\t};\n\n")
 
-    src = cut(src, "\t/* Zinwa Q25 Keyboard & Optical Trackpad Power Sequencing",
+    src = cut(src, "\t/* Zinwa SRC Keyboard & Optical Trackpad Power Sequencing",
               "};\n\n&pwrap {")
     return src
 
@@ -314,7 +314,7 @@ def cleanup(src):
 def patch_dts(src):
     src = re.sub(r"\A// SPDX-License-Identifier: GPL-2.0\n/\*.*?\*/\n", HEADER, src,
                  count=1, flags=re.S)
-    src = src.replace('\tmodel = "Zinwa Q25";', '\tmodel = "itel RS4 (S666LN)";')
+    src = src.replace('\tmodel = "Zinwa SRC";', '\tmodel = "itel RS4 (S666LN)";')
     src = src.replace(
         '\tcompatible = "zinwa,q25", "mediatek,mt8781", "mediatek,mt6789";',
         '\tcompatible = "itel,s666ln", "mediatek,mt6789";')
@@ -339,7 +339,7 @@ def patch_dts(src):
         "\t\tframebuffer_mem: framebuffer@fb000000 {\n"
         "\t\t\treg = <0 0xfb000000 0 0x470000>;")
 
-    # USB: the Q25 leaves this to the Type-C port controller, but our RT1711H
+    # USB: the SRC leaves this to the Type-C port controller, but our RT1711H
     # path did not drive the role change reliably and the gadget enumerated
     # with dead bulk endpoints (control only).  Force the controller into
     # peripheral mode so MUSB initialises its endpoints as a device.
@@ -373,14 +373,14 @@ def patch_panel(src, init):
     src = src.replace('{ .compatible = "mediatek,q20_panel_general,vdo", };',
                       '{ .compatible = "itel,s666ln-ft8057s", },')
     src = src.replace("\tdsi->lanes = 2;", "\tdsi->lanes = 4;")
-    # Q25 stretched HFP to 257 to hold 60 Hz on its 2-lane link; here the
+    # SRC stretched HFP to 257 to hold 60 Hz on its 2-lane link; here the
     # porches come from the FT8057 family reference (720x1600 @120 Hz).
     src = src.replace("#define MODE_0_HFP_LINK\t\t257",
                       "#define MODE_0_HFP_LINK\t\tMODE_0_HFP")
-    # Q25 keys its power-off branch on board_name; ours matches the DT
+    # SRC keys its power-off branch on board_name; ours matches the DT
     src = src.replace('#define HODAFONE_Q20_V12_BOARD_NAME "q20_v12"',
                       '#define HODAFONE_Q20_V12_BOARD_NAME "s666ln"')
-    # drop the Q25 init table and put the extracted S666LN one in its place
+    # drop the SRC init table and put the extracted S666LN one in its place
     start = src.index("static void lcm_panel_init")
     body = src.index("#if 0", start)
     stop = src.index("#endif", body) + len("#endif")
@@ -391,7 +391,7 @@ def patch_panel(src, init):
 def main():
     dts = patch_dts(open(DTS_IN).read())
     os.makedirs(os.path.dirname(DTS_OUT), exist_ok=True)
-    # This generator emits a board layer from the Q25 template and knows nothing
+    # This generator emits a board layer from the SRC template and knows nothing
     # about the edits made since (pinctrl groups, touch node, bootargs). Writing
     # it silently would undo them, which is exactly what happened once.
     if os.path.exists(DTS_OUT) and "--force" not in sys.argv:
@@ -405,7 +405,7 @@ def main():
     os.makedirs(os.path.dirname(PANEL_OUT), exist_ok=True)
     open(PANEL_OUT, "w").write(panel)
 
-    hdr = open(os.path.join(Q25, "drivers/display/include/"
+    hdr = open(os.path.join(SRC, "drivers/display/include/"
                                  "panel-q20-hd720-lcm-dsi-vdo.h")).read()
     hdr = hdr.replace("PANEL_Q20_HD720_LCM_DSI_VDO", "PANEL_S666LN_FT8057S")
     hdr = hdr.replace("#define FRAME_WIDTH                 720",

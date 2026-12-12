@@ -3,7 +3,7 @@
  * Device Tree Source for the itel RS4 (S666LN)
  * MediaTek Helio G99 Ultimate (MT6789U / MT8781), 6.56" 720x1612 120 Hz
  *
- * Derived from the Zinwa Q25 port (mt8781-zinwa-q25.dts) with the board
+ * Derived from the upstream MT6789 board template with the board
  * layer replaced by values read out of this device's vendor firmware
  * (boot.img / vendor_boot.img / dtbo.img of the S666LN ROM):
  *  - FocalTech FT8057S 720x1612 MIPI DSI video panel on &dsi0,
@@ -407,9 +407,9 @@
 
 	/*
 	 * Battery gauge: the S666LN vendor DT keeps the MT6366 FGADC
-	 * coulomb counter inside the PMIC, same block as the Q25.
+	 * coulomb counter inside the PMIC, same block family as the vendor gauge.
 	 * Vendor mtk_gauge values for this board: R_FG_VALUE = 5 mOhm,
-	 * CAR_TUNE_VALUE = 100 x10 per mille. The Q25 driver reads them
+	 * CAR_TUNE_VALUE = 100 x10 per mille. The vendor gauge driver reads them
 	 * as properties, so the numbers are known; what is missing is the
 	 * battery OCV table for this cell.
 	 */
@@ -985,7 +985,7 @@
 
 		/*
 		 * Headset jack detection (PMIC ACCDET, EINT0, ACC mode); values
-		 * from the stock DT accdet node. Driven by q25_mt6358_accdet.c
+		 * from the stock DT accdet node. Driven by mtk_port_mt6358_accdet.c
 		 * in the out-of-tree audio module.
 		 */
 		accdet: accdet {

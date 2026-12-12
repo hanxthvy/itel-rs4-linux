@@ -5,7 +5,7 @@ The phone has no network driver yet, so packages are resolved and downloaded
 here and copied in. Debian-style "so:" and "cmd:" virtual dependencies are
 resolved through the APKINDEX "p:" provides field.
 
-    ./tools/add-pkg.py ../q25-work/initramfs fastfetch htop
+    ./tools/add-pkg.py ../s666ln-work/initramfs fastfetch htop
 """
 import io
 import os

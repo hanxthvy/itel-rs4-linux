@@ -1,6 +1,6 @@
 /* Fixes for the two stubs that keep CONNSYS from booting on MT6789/MT6631.
  * Applied to drivers/mediatek/connectivity/common/common_main/platform/mt6789.c
- * in the Q25 connectivity tree. Source: mnnoee/mt6789-connectivity. */
+ * in the ported connectivity tree. Source: mnnoee/mt6789-connectivity. */
 
 static INT32 consys_clock_buffer_ctrl(MTK_WCN_BOOL enable);
 static VOID consys_hw_reset_bit_set(MTK_WCN_BOOL enable);

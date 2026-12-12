@@ -2,22 +2,22 @@
 # SPDX-License-Identifier: GPL-2.0
 """Sanity checks for the S666LN port, runnable without the kernel tree.
 
-- no Q25 board leftovers in the devicetree
+- no SRC board leftovers in the devicetree
 - balanced braces
 - every <&label> reference resolves to a label defined either in the board
   dts or in the mt6789.dtsi that patches/mt6789-soc/*.patch adds
 - the display mode the panel driver derives from its porches
 
-Usage: Q25=<q25 clone> tools/check.py
+Usage: SRC=<source kernel tree> tools/check.py
 """
 import os
 import re
 import sys
 
-Q25 = os.environ.get("Q25", "/root/q25-work/q25")
+SRC = os.environ.get("SRC", "/root/s666ln-work/kernel")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DTS = os.path.join(ROOT, "devicetree/mt6789-itel-s666ln.dts")
-PAT = os.path.join(Q25, "patches/mt6789-soc")
+PAT = os.path.join(SRC, "patches/mt6789-soc")
 
 FORBIDDEN = ["zinwa,q25", "upm6922", "upm6722", "synaptics", "st21nfc",
              "oca72", "bbqX0", "q20_v12"]
@@ -47,7 +47,7 @@ def main():
 
     for bad in FORBIDDEN:
         if bad in src:
-            fail("Q25 leftover %r in %s" % (bad, os.path.basename(DTS)))
+            fail("SRC leftover %r in %s" % (bad, os.path.basename(DTS)))
 
     if src.count("{") != src.count("}"):
         fail("unbalanced braces: %d { vs %d }" % (src.count("{"), src.count("}")))

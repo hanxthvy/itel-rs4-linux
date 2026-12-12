@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * q25-wmt-init.c — Native Linux CONNSYS (MT6789 / MT6631) & Wi-Fi initializer
+ * wmt-init.c — Native Linux CONNSYS (MT6789 / MT6631) & Wi-Fi initializer
  *
  * Replaces Android Bionic /vendor/bin/wmt_loader + /vendor/bin/wmt_launcher
- * on Mainline Linux 7.3+ for the Zinwa Q25.
+ * on Mainline Linux 7.3+ for MT6789 phones.
  */
 
 #include <errno.h>
@@ -15,7 +15,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-#define NVDATA "/var/lib/q25/android/mnt/vendor/nvdata"
+#define NVDATA "/var/lib/s666ln/android/mnt/vendor/nvdata"
 
 #define WMT_DETECT_IOC_MAGIC            'w'
 #define COMBO_IOCTL_GET_CHIP_ID         _IOR(WMT_DETECT_IOC_MAGIC, 0, int)
@@ -46,7 +46,7 @@ static int init_wmt_detect(void)
 	}
 
 	int ret = ioctl(fd, COMBO_IOCTL_CONNSYS_SOC_HW_INIT, 0);
-	printf("[q25-wmt-init] COMBO_IOCTL_CONNSYS_SOC_HW_INIT: %d\n", ret);
+	printf("[wmt-init] COMBO_IOCTL_CONNSYS_SOC_HW_INIT: %d\n", ret);
 
 	/* Allow platform driver probe to settle */
 	usleep(100000);
@@ -57,16 +57,16 @@ static int init_wmt_detect(void)
 	int chipid = ioctl(fd, COMBO_IOCTL_GET_SOC_CHIP_ID, 0);
 	if (chipid <= 0)
 		chipid = 0x6789;
-	printf("[q25-wmt-init] SoC chipid: 0x%x\n", chipid);
+	printf("[wmt-init] SoC chipid: 0x%x\n", chipid);
 
 	ioctl(fd, COMBO_IOCTL_SET_CHIP_ID, chipid);
 
 	int adie = ioctl(fd, COMBO_IOCTL_GET_ADIE_CHIP_ID, 0);
-	printf("[q25-wmt-init] A-die chipid: 0x%x\n", adie);
+	printf("[wmt-init] A-die chipid: 0x%x\n", adie);
 
 	ioctl(fd, COMBO_IOCTL_MODULE_CLEANUP, chipid);
 	ret = ioctl(fd, COMBO_IOCTL_DO_MODULE_INIT, chipid);
-	printf("[q25-wmt-init] COMBO_IOCTL_DO_MODULE_INIT: %d\n", ret);
+	printf("[wmt-init] COMBO_IOCTL_DO_MODULE_INIT: %d\n", ret);
 
 	close(fd);
 	return ret;
@@ -87,7 +87,7 @@ static int init_stpwmt(void)
 	}
 
 	int chipid = ioctl(fd, WMT_IOCTL_WMT_QUERY_CHIPID, 0);
-	printf("[q25-wmt-init] WMT_QUERY_CHIPID: 0x%x\n", chipid);
+	printf("[wmt-init] WMT_QUERY_CHIPID: 0x%x\n", chipid);
 
 	char cfg_name[256] = "WMT_SOC.cfg";
 	ioctl(fd, WMT_IOCTL_WMT_CFG_NAME, cfg_name);
@@ -95,13 +95,13 @@ static int init_stpwmt(void)
 	/* STP_BTIF_FULL (3) | (WMT_FM_I2C (2) << 4) = 0x23 */
 	int stp_mode = 0x23;
 	int ret = ioctl(fd, WMT_IOCTL_SET_STP_MODE, stp_mode);
-	printf("[q25-wmt-init] WMT_IOCTL_SET_STP_MODE(0x%x): %d\n", stp_mode, ret);
+	printf("[wmt-init] WMT_IOCTL_SET_STP_MODE(0x%x): %d\n", stp_mode, ret);
 
 	ioctl(fd, WMT_IOCTL_SET_LAUNCHER_KILL, 0);
 
 	/* Power on CONNSYS MCU & download ROM patches (arg=2 forces power on) */
 	ret = ioctl(fd, WMT_IOCTL_LPBK_POWER_CTRL, 2);
-	printf("[q25-wmt-init] WMT_IOCTL_LPBK_POWER_CTRL(2): %d\n", ret);
+	printf("[wmt-init] WMT_IOCTL_LPBK_POWER_CTRL(2): %d\n", ret);
 
 	close(fd);
 	return ret;
@@ -134,12 +134,12 @@ static int init_wifi(void)
 		close(nv_fd);
 		if (n > 0) {
 			ssize_t w = write(fd, buf, 12 + n);
-			printf("[q25-wmt-init] Wrote WIFI NVRAM (%zd bytes): %zd\n", n, w);
+			printf("[wmt-init] Wrote WIFI NVRAM (%zd bytes): %zd\n", n, w);
 		}
 	}
 
 	ssize_t w = write(fd, "1", 1);
-	printf("[q25-wmt-init] Enabled Wi-Fi (/dev/wmtWifi '1'): %zd\n", w);
+	printf("[wmt-init] Enabled Wi-Fi (/dev/wmtWifi '1'): %zd\n", w);
 	close(fd);
 	return (w == 1) ? 0 : -1;
 }

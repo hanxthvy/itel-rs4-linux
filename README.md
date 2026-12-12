@@ -10,7 +10,7 @@ driver, no camera, no suspend.
 
 ## Verified on the device
 
-    kernel        Linux 7.3.3 + the MT6789 SoC patch series from the Q25 port
+    kernel        Linux 7.3.3 + the MT6789 SoC patch series (ported)
     boot chain    stock MediaTek LK, untouched; DTB linked into Image.gz,
                   flashed to boot_a, boot_b left stock as the way home
     display       mediatek-drm -> DSI0 -> FT8057S, fbcon on mediatekdrmfb,
@@ -98,9 +98,9 @@ the display engine can address (`0xc0000000` here), not at the top of RAM.
 
 ## Layout
 
-    devicetree/mt6789-itel-s666ln.dts   board dts, Q25's board layer replaced
+    devicetree/mt6789-itel-s666ln.dts   board dts, board layer replaced
     drivers/display/                    panel driver + extracted init tables
-    tools/gen-from-q25.py               regenerate the board port from Q25
+    tools/gen-board-dts.py               regenerate the board port from the source tree
     tools/extract-lcm-init.py           rebuild a panel init table from a vendor .ko
     tools/check.py                      offline sanity checks
     tools/build-s666ln.sh               unpack, patch, build dtbs / image
@@ -129,9 +129,9 @@ charger, PD, both amps, haptic, NFC, gauge, keypad, fingerprint.
 ## Build
 
     xbps-install -Sy dtc cross-aarch64-linux-gnu
-    git clone https://github.com/wolf109909/zinwa-q25-linux /tmp/q25
-    Q25=/tmp/q25 ./tools/build-s666ln.sh dtbs     # -> mt6789-itel-s666ln.dtb
-    Q25=/tmp/q25 ./tools/build-s666ln.sh image    # -> Image.gz + boot.img
+    git clone https://github.com/wolf109909/zinwa-q25-linux /tmp/kernel-src
+    SRC=/tmp/kernel-src ./tools/build-s666ln.sh dtbs     # -> mt6789-itel-s666ln.dtb
+    SRC=/tmp/kernel-src ./tools/build-s666ln.sh image    # -> Image.gz + boot.img
 
 `boot.img` goes to `boot_a` only.
 
@@ -187,7 +187,7 @@ Module parameters exist precisely so this does not need a rebuild each time.
 
 ## Wi-Fi (MT6631 / CONNSYS)
 
-Ported from the Q25 tree's out-of-tree MediaTek modules, built in-tree against
+Ported from the out-of-tree MediaTek modules, built in-tree against
 this kernel: `wmt_drv`, `wmt_chrdev_wifi`, `connfem`, `connadp`, `btif_drv`,
 `bt_drv_connac1x`, `wlan_drv_gen4m_6789`. The build needs `_HIF_AXI` (not SDIO),
 `CONFIG_MTK_COMBO_WIFI_HIF=axi`, and the vendor headers' own include order;
@@ -212,7 +212,7 @@ at 0x18000000, picks up `wifi@bf000000` and registers its WMT callback — but
 powering the chip on with a bare `echo 1 > /dev/wmtWifi` fails with
 `Queue is NULL, name: wmtd_worker_thread`: CONNSYS is not a device you poke with
 one write, it needs the userspace sequence Android runs as wmt_loader +
-wmt_launcher. `boot/wmt-init.c` (ported from the Q25 tree, built static into
+wmt_launcher. `boot/wmt-init.c` (ported, built static into
 `/bin/wmt-init`) does it in three stages: `/dev/wmtdetect` ioctls for hardware
 init and module probe, `/dev/stpwmt` for the chip config and the power-on, then
 `/dev/wmtWifi` for the NVRAM blob and the final enable.
@@ -222,7 +222,7 @@ With that, the bring-up gets much further than before: the A-die answers
 CONNSYS MCU is visibly running (its PC moves in `consys_poll_cpupcr_dump`). It
 still fails at the end: `consys_polling_goto_idle` never sees the MCU idle, so
 power-on returns -7, and the STP/BTIF transport then reports
-`stp btif write fail, written(0)`. The devicetree matches the Q25 tree byte for
+`stp btif write fail, written(0)`. The devicetree matched the source tree byte for
 byte on the `consys`, `btif` and EMI nodes, so the remaining difference is
 inside the sequence or the firmware set, not the hardware description.
 
