@@ -1,5 +1,5 @@
 # Mainline Linux on the itel RS4 (S666LN)
-
+ 
 Running a close-to-mainline Linux kernel on the itel RS4, MediaTek Helio G99
 Ultimate (MT6789U / MT8781), 6.56" 720x1612 panel.
 
