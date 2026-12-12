@@ -1,0 +1,1098 @@
+diff --git a/drivers/include/linux/q25_shims.h b/drivers/include/linux/q25_shims.h
+new file mode 100644
+index 0000000..625b4ef
+--- /dev/null
++++ b/drivers/include/linux/q25_shims.h
+@@ -0,0 +1,114 @@
++#ifndef _LINUX_Q25_SHIMS_H
++#define _LINUX_Q25_SHIMS_H
++
++
++#ifndef strncpy
++#define strncpy(dst, src, n) _q25_strncpy(dst, src, n)
++#ifndef strlcpy
++#define strlcpy(dst, src, n) strscpy(dst, src, n)
++/* the connectivity tree expects osal print helpers that this snapshot no
++ * longer ships; map them onto the kernel's own */
++#ifndef osal_warn_print
++#define osal_warn_print(fmt, ...) pr_warn(fmt, ##__VA_ARGS__)
++#endif
++#ifndef osal_info_print
++#define osal_info_print(fmt, ...) pr_info(fmt, ##__VA_ARGS__)
++#endif
++#ifndef osal_err_print
++#define osal_err_print(fmt, ...) pr_err(fmt, ##__VA_ARGS__)
++#endif
++
++#endif
++#endif
++
++#ifndef from_timer
++#define from_timer(var, callback_timer, timer_fieldname) \
++	timer_container_of(var, callback_timer, timer_fieldname)
++#endif
++
++#ifndef del_timer
++#define del_timer(t) timer_delete(t)
++#endif
++
++#ifndef del_timer_sync
++#define del_timer_sync(t) timer_delete_sync(t)
++#endif
++
++#ifndef hrtimer_init
++#define hrtimer_init(t, clk, mode) hrtimer_setup(t, hrtimer_dummy_timeout, clk, mode)
++#endif
++
++#ifndef alarm_start_relative
++#define alarm_start_relative(a, kt) alarm_start_timer(a, kt, true)
++#endif
++
++#ifndef MODULE_SUPPORTED_DEVICE
++#define MODULE_SUPPORTED_DEVICE(name)
++#endif
++
++#ifndef in_irq
++#define in_irq() in_hardirq()
++#endif
++
++#ifndef netif_rx_ni
++#define netif_rx_ni(skb) netif_rx(skb)
++#endif
++
++#ifndef random_ether_addr
++#define random_ether_addr(addr) eth_random_addr(addr)
++#endif
++
++#ifndef MTK_SIP_KERNEL_GET_RND
++#define MTK_SIP_KERNEL_GET_RND 0xC200025A
++#endif
++
++static inline void __skb_frag_set_page(skb_frag_t *frag, struct page *page)
++{
++	frag->netmem = page_to_netmem(page);
++}
++
++static inline int gpio_set_debounce(unsigned int gpio, unsigned int debounce)
++{
++	return gpiod_set_debounce(gpio_to_desc(gpio), debounce);
++}
++
++static inline struct class *_q25_class_create_1(const char *name)
++{
++	return class_create(name);
++}
++
++static inline struct class *_q25_class_create_2(struct module *owner, const char *name)
++{
++	return class_create(name);
++}
++
++#define _q25_class_create_X(x, a, b, FUNC, ...) FUNC
++#define class_create(...) _q25_class_create_X(, ##__VA_ARGS__, _q25_class_create_2(__VA_ARGS__), _q25_class_create_1(__VA_ARGS__))
++
++static inline void _q25_netif_napi_add_3(struct net_device *dev, struct napi_struct *napi,
++					 int (*poll)(struct napi_struct *, int))
++{
++	netif_napi_add(dev, napi, poll);
++}
++
++static inline void _q25_netif_napi_add_4(struct net_device *dev, struct napi_struct *napi,
++					 int (*poll)(struct napi_struct *, int), int weight)
++{
++	netif_napi_add_weight(dev, napi, poll, weight);
++}
++
++#define _q25_netif_napi_add_X(x, a, b, c, d, FUNC, ...) FUNC
++#define netif_napi_add(...) _q25_netif_napi_add_X(, ##__VA_ARGS__, _q25_netif_napi_add_4(__VA_ARGS__), _q25_netif_napi_add_3(__VA_ARGS__))
++
++#define find_task_by_vpid(nr) pid_task(find_vpid(nr), PIDTYPE_PID)
++#define sched_setattr(p, attr) (0)
++#define wireless_send_event(dev, cmd, wrqu, extra) do { (void)(dev); (void)(cmd); (void)(wrqu); (void)(extra); } while (0)
++
++#ifndef CONFIG_MTK_ECCCI_DRIVER_MODULE
++#define CONFIG_MTK_ECCCI_DRIVER_MODULE 1
++#endif
++#ifndef CONFIG_MTK_ECCCI_C2K
++#define CONFIG_MTK_ECCCI_C2K 1
++#endif
++
++#endif
+\ No newline at end of file
+diff --git a/drivers/mediatek/Makefile b/drivers/mediatek/Makefile
+index 2c36af2..89f7604 100644
+--- a/drivers/mediatek/Makefile
++++ b/drivers/mediatek/Makefile
+@@ -1,10 +1,10 @@
+ export CONFIG_MTK_PLATFORM ?= mt6789
+ export MTK_PLATFORM ?= mt6789
+-export CONFIG_MTK_ECCCI_DRIVER ?= m
+-export CONFIG_MTK_NET_CCMNI ?= m
++export CONFIG_MTK_ECCCI_DRIVER ?= n
++export CONFIG_MTK_NET_CCMNI ?= n
+ export CONFIG_MEDIATEK_MT6577_AUXADC ?= m
+-export CONFIG_MTK_BTIF ?= m
+-export CONFIG_MTK_CONN_MD ?= m
++export CONFIG_MTK_BTIF ?= n
++export CONFIG_MTK_CONN_MD ?= n
+ export CONFIG_MTK_COMBO ?= m
+ export CONFIG_MTK_COMBO_WIFI ?= m
+ export CONFIG_MTK_COMBO_CHIP_CONSYS_6789 ?= y
+diff --git a/drivers/mediatek/btif/Makefile b/drivers/mediatek/btif/Makefile
+index 3ccd81c..50f6e73 100644
+--- a/drivers/mediatek/btif/Makefile
++++ b/drivers/mediatek/btif/Makefile
+@@ -1,5 +1,5 @@
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ #
+ # Copyright (C) 2015 MediaTek Inc.
+ #
+diff --git a/drivers/mediatek/btif/common/Makefile b/drivers/mediatek/btif/common/Makefile
+index fe8c5a6..18f9150 100644
+--- a/drivers/mediatek/btif/common/Makefile
++++ b/drivers/mediatek/btif/common/Makefile
+@@ -1,5 +1,5 @@
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ #
+ # Copyright (C) 2015 MediaTek Inc.
+ #
+diff --git a/drivers/mediatek/ccci_util/Makefile b/drivers/mediatek/ccci_util/Makefile
+index fd1b447..987d3f7 100644
+--- a/drivers/mediatek/ccci_util/Makefile
++++ b/drivers/mediatek/ccci_util/Makefile
+@@ -1,4 +1,4 @@
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -I$(srctree)/drivers/misc/mediatek/eccci -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -I$(srctree)/drivers/misc/mediatek/eccci -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ #
+ # Copyright (C) 2015 MediaTek Inc.
+ #
+diff --git a/drivers/mediatek/ccmni/Makefile b/drivers/mediatek/ccmni/Makefile
+index a3d3272..f2bead5 100644
+--- a/drivers/mediatek/ccmni/Makefile
++++ b/drivers/mediatek/ccmni/Makefile
+@@ -1,4 +1,4 @@
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -I$(srctree)/drivers/misc/mediatek/eccci -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -I$(srctree)/drivers/misc/mediatek/eccci -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ #
+ # Copyright (C) 2016 MediaTek Inc.
+ #
+diff --git a/drivers/mediatek/connectivity/Makefile b/drivers/mediatek/connectivity/Makefile
+index 5a7c0da..087e773 100644
+--- a/drivers/mediatek/connectivity/Makefile
++++ b/drivers/mediatek/connectivity/Makefile
+@@ -1,5 +1,5 @@
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ #
+ # Copyright (C) 2015 MediaTek Inc.
+ #
+diff --git a/drivers/mediatek/connectivity/common/Kbuild b/drivers/mediatek/connectivity/common/Kbuild
+index 44c0a70..722a24e 100644
+--- a/drivers/mediatek/connectivity/common/Kbuild
++++ b/drivers/mediatek/connectivity/common/Kbuild
+@@ -1,5 +1,5 @@
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ ccflags-y +=
+ ifeq ($(MTK_PLATFORM),)
+ ifneq ($(MTK_PLATFORM_WMT),)
+diff --git a/drivers/mediatek/connectivity/common/common_main/core/wmt_ic_soc.c b/drivers/mediatek/connectivity/common/common_main/core/wmt_ic_soc.c
+index e197281..64654d2 100644
+--- a/drivers/mediatek/connectivity/common/common_main/core/wmt_ic_soc.c
++++ b/drivers/mediatek/connectivity/common/common_main/core/wmt_ic_soc.c
+@@ -3626,7 +3626,13 @@ INT32 mtk_wcn_soc_rom_patch_dwn(UINT32 ip_ver, UINT32 fw_ver)
+ 			WMT_INFO_FUNC("physAddr=0x%x, size=%d virAddr=0x%p\n",
+ 				emiInfo->emi_ap_phy_addr + patchEmiOffset, patchSize, patchAddr);
+ 			if (patchAddr) {
++				UINT32 chk = 0, exp = 0;
++
+ 				osal_memcpy_toio(patchAddr, pPatchBuf, patchSize);
++				osal_memcpy_fromio(&chk, patchAddr, 4);
++				osal_memcpy_fromio(&exp, pPatchBuf, 4);
++				WMT_INFO_FUNC("EMI verify %s: wrote 0x%08x read 0x%08x\n",
++						gFullPatchName, exp, chk);
+ 				iounmap(patchAddr);
+ 			} else
+ 				WMT_ERR_FUNC("ioremap fail\n");
+diff --git a/drivers/mediatek/connectivity/common/common_main/linux/include/osal_typedef.h b/drivers/mediatek/connectivity/common/common_main/linux/include/osal_typedef.h
+index ca48a7b..e582167 100644
+--- a/drivers/mediatek/connectivity/common/common_main/linux/include/osal_typedef.h
++++ b/drivers/mediatek/connectivity/common/common_main/linux/include/osal_typedef.h
+@@ -79,3 +79,5 @@ typedef int MTK_WCN_BOOL;
+ #endif
+ 
+ #endif /*_OSAL_TYPEDEF_H_*/
++
++#include <linux/q25_compat.h>
+diff --git a/drivers/mediatek/connectivity/common/common_main/platform/include/mtk_wcn_consys_hw.h b/drivers/mediatek/connectivity/common/common_main/platform/include/mtk_wcn_consys_hw.h
+index 0fe28ea..9c403a4 100644
+--- a/drivers/mediatek/connectivity/common/common_main/platform/include/mtk_wcn_consys_hw.h
++++ b/drivers/mediatek/connectivity/common/common_main/platform/include/mtk_wcn_consys_hw.h
+@@ -177,6 +177,13 @@ enum CONSYS_BASE_ADDRESS_INDEX {
+ 	MCU_TOP_MISC_OFF_BASE_INDEX,
+ 	MCU_CFG_ON_BASE_INDEX,
+ 	MCU_CIRQ_BASE_INDEX,
++	/*
++	 * Keep these in the same order as the DT reg list:
++	 *   8 = 0x180c1000 CONN_TOP_MISC_ON  (ADIE_CTL, RSV, OSC_CTL, RC_OSC)
++	 *   9 = 0x18004000 CONN_HIF_PDMA
++	 * Swapping them silently sends the ADIE/OSC writes to a write-only
++	 * block, which makes the A-die detection fail.
++	 */
+ 	MCU_TOP_MISC_ON_BASE_INDEX,
+ 	MCU_CONN_HIF_PDMA_BASE_INDEX,
+ 	AP_PCCIF4_BASE_INDEX,
+@@ -286,6 +293,7 @@ typedef INT32(*CONSYS_IC_IS_HOST_CSR) (SIZE_T addr);
+ typedef INT32(*CONSYS_IC_DUMP_OSC_STATE) (P_CONSYS_STATE state);
+ typedef VOID(*CONSYS_IC_SET_PDMA_AXI_RREADY_FORCE_HIGH) (UINT32 enable);
+ typedef VOID(*CONSYS_IC_SET_MCIF_EMI_MPU_PROTECTION)(MTK_WCN_BOOL enable);
++typedef INT32(*CONSYS_IC_PRELOAD_RAM_CODE)(VOID);
+ typedef INT32(*CONSYS_IC_CALIBRATION_BACKUP_RESTORE) (VOID);
+ typedef VOID(*CONSYS_IC_REGISTER_DEVAPC_CB) (VOID);
+ typedef VOID(*CONSYS_IC_INFRA_REG_DUMP)(VOID);
+@@ -374,6 +382,7 @@ typedef struct _WMT_CONSYS_IC_OPS_ {
+ 	CONSYS_IC_RESET_EMI_COREDUMP consys_ic_reset_emi_coredump;
+ 	CONSYS_IC_EMI_COREDUMP_REMAPPING consys_ic_emi_coredump_remapping;
+ 	CONSYS_IC_SET_MCIF_EMI_MPU_PROTECTION consys_ic_set_mcif_emi_mpu_protection;
++	CONSYS_IC_PRELOAD_RAM_CODE consys_ic_preload_ram_code;
+ 	CONSYS_IC_EMI_ENTRY_ADDRESS consys_ic_emi_entry_address;
+ 	CONSYS_IC_SET_ACCESS_EMI_HW_MODE consys_ic_set_access_emi_hw_mode;
+ 
+diff --git a/drivers/mediatek/connectivity/common/common_main/platform/mt6789.c b/drivers/mediatek/connectivity/common/common_main/platform/mt6789.c
+index 928566e..9dee2e9 100644
+--- a/drivers/mediatek/connectivity/common/common_main/platform/mt6789.c
++++ b/drivers/mediatek/connectivity/common/common_main/platform/mt6789.c
+@@ -24,7 +24,9 @@
+ */
+ #include <connectivity_build_in_adapter.h>
+ #include <linux/clk.h>
++#include <linux/io.h>
+ #include <linux/delay.h>
++#include <linux/module.h>
+ #include <linux/memblock.h>
+ #include <linux/platform_device.h>
+ #include <linux/mfd/mt6397/core.h>
+@@ -93,12 +95,14 @@ static VOID consys_afe_reg_setting(VOID);
+ static INT32 consys_hw_vcn18_ctrl(MTK_WCN_BOOL enable);
+ static VOID consys_vcn28_hw_mode_ctrl(UINT32 enable);
+ static INT32 consys_hw_vcn28_ctrl(UINT32 enable);
++static INT32 consys_hw_vcn33_ctrl(MTK_WCN_BOOL enable);
+ static INT32 consys_hw_wifi_vcn33_ctrl(UINT32 enable);
+ static INT32 consys_hw_bt_vcn33_ctrl(UINT32 enable);
+ static INT32 consys_hw_vcn_ctrl_after_idle(VOID);
+ static UINT32 consys_soc_chipid_get(VOID);
+ static INT32 consys_adie_chipid_detect(VOID);
+ static INT32 consys_emi_mpu_set_region_protection(VOID);
++static INT32 consys_preload_ram_code(VOID);
+ static UINT32 consys_emi_set_remapping_reg(VOID);
+ static INT32 bt_wifi_share_v33_spin_lock_init(VOID);
+ static INT32 consys_clk_get_from_dts(struct platform_device *pdev);
+@@ -130,6 +134,8 @@ static VOID consys_set_mcif_emi_mpu_protection(MTK_WCN_BOOL enable);
+  * otherwise: 0
+  */
+ static INT32 consys_calibration_backup_restore_support(VOID);
++static MTK_WCN_BOOL consys_need_store_pdev(VOID);
++static UINT32 consys_store_pdev(struct platform_device *pdev);
+ #if IS_ENABLED(CONFIG_MTK_DEVAPC)
+ static VOID consys_devapc_violation_cb(VOID);
+ #endif
+@@ -217,7 +223,23 @@ static CONSYS_EMI_ADDR_INFO mtk_wcn_emi_addr_info = {
+ 	.emi_core_dump_offset = CONSYS_EMI_COREDUMP_OFFSET,
+ };
+ 
++static struct platform_device *connsys_pdev;
++
++static MTK_WCN_BOOL consys_need_store_pdev(VOID)
++{
++	/* mainline: CONN power domain is controlled through runtime PM */
++	return MTK_WCN_BOOL_TRUE;
++}
++
++static UINT32 consys_store_pdev(struct platform_device *pdev)
++{
++	connsys_pdev = pdev;
++	return 0;
++}
++
+ WMT_CONSYS_IC_OPS consys_ic_ops_mt6789 = {
++	.consys_ic_need_store_pdev = consys_need_store_pdev,
++	.consys_ic_store_pdev = consys_store_pdev,
+ 	.consys_ic_clock_buffer_ctrl = consys_clock_buffer_ctrl,
+ 	.consys_ic_hw_reset_bit_set = consys_hw_reset_bit_set,
+ 	.consys_ic_hw_spm_clk_gating_enable = consys_hw_spm_clk_gating_enable,
+@@ -235,6 +257,7 @@ WMT_CONSYS_IC_OPS consys_ic_ops_mt6789 = {
+ 	.consys_ic_soc_chipid_get = consys_soc_chipid_get,
+ 	.consys_ic_adie_chipid_detect = consys_adie_chipid_detect,
+ 	.consys_ic_emi_mpu_set_region_protection = consys_emi_mpu_set_region_protection,
++	.consys_ic_preload_ram_code = consys_preload_ram_code,
+ 	.consys_ic_emi_set_remapping_reg = consys_emi_set_remapping_reg,
+ 	.ic_bt_wifi_share_v33_spin_lock_init = bt_wifi_share_v33_spin_lock_init,
+ 	.consys_ic_clk_get_from_dts = consys_clk_get_from_dts,
+@@ -316,10 +339,28 @@ static atomic_t g_power_on = ATOMIC_INIT(0);
+ *                              F U N C T I O N S
+ ********************************************************************************
+ */
++/*
++ * Bring-up knob: some Android stacks program the MCU entry point in
++ * mcu_base+0x500 before releasing the reset.  The standalone vendor code
++ * does not, but allow forcing it for experiments.
++ */
++static UINT32 mcu_entry;
++module_param_named(mcu_entry, mcu_entry, uint, 0644);
++
+ static INT32 rom_patch_dl_flag = 1;
+ static UINT32 gJtagCtrl;
+ UINT32 g_vcn33_1_voltage_mt6789 = 3300000;
+ 
++/*
++ * Bring-up knob: the A-die id is normally read over the RF SPI during the
++ * power-on sequence.  On this board that read returns 0xffffffff, which
++ * makes the driver skip the VCN33_BT rail (the branch is keyed on
++ * PRIMARY_ADIE).  Set adie_override=0x6631 to force it until the SPI
++ * read is fixed.
++ */
++static UINT32 adie_override;
++module_param_named(adie_override, adie_override, uint, 0644);
++
+ #if CONSYS_PMIC_CTRL_ENABLE
+ static UINT32 vs2_voter_vosel;
+ static UINT32 vs2_vosel;
+@@ -494,27 +535,25 @@ static INT32 consys_pmic_get_from_dts(struct platform_device *pdev)
+ {
+ #if CONSYS_PMIC_CTRL_ENABLE
+ 	reg_VCN18 = regulator_get(&pdev->dev, "vcn18");
+-	if (IS_ERR_OR_NULL(reg_VCN18)) {
++	if (!reg_VCN18)
+ 		WMT_PLAT_PR_INFO("Regulator_get VCN_1V8 fail\n");
+-		reg_VCN18 = NULL;
+-	}
+ 	reg_VCN28 = regulator_get(&pdev->dev, "vcn28");
+-	if (IS_ERR_OR_NULL(reg_VCN28)) {
++	if (!reg_VCN28)
+ 		WMT_PLAT_PR_INFO("Regulator_get VCN_2V8 fail\n");
+-		reg_VCN28 = NULL;
+-	}
+ 	reg_VCN33_BT = regulator_get(&pdev->dev, "vcn33_bt");
+-	if (IS_ERR_OR_NULL(reg_VCN33_BT)) {
++	if (!reg_VCN33_BT)
+ 		WMT_PLAT_PR_INFO("Regulator_get VCN33_BT fail\n");
+-		reg_VCN33_BT = NULL;
+-	}
+ 	reg_VCN33_WIFI = regulator_get(&pdev->dev, "vcn33_wifi");
+-	if (IS_ERR_OR_NULL(reg_VCN33_WIFI)) {
++	if (!reg_VCN33_WIFI)
+ 		WMT_PLAT_PR_INFO("Regulator_get VCN33_WIFI fail\n");
+-		reg_VCN33_WIFI = NULL;
+-	}
+ #endif
+ 
++	/*
++	 * Power the A-die (MT6631) before the first chip-id/ADIE probe:
++	 * VCN33_BT is what the RF die needs to answer the RF SPI read.
++	 */
++	consys_hw_vcn33_ctrl(ENABLE);
++
+ 	return 0;
+ }
+ 
+@@ -525,7 +564,43 @@ static INT32 consys_co_clock_type(VOID)
+ 
+ static INT32 consys_clock_buffer_ctrl(MTK_WCN_BOOL enable)
+ {
+-	return 0;
++	int ret = 0;
++
++	if (!g_regmap) {
++		WMT_PLAT_PR_ERR("clkbuf: PMIC regmap is NULL, skip clock buffer\n");
++		return -1;
++	}
++
++	/*
++	 * XO_WCN is DCXO buffer EXTBUF2.  MT6366 DCXO_CW00 (0x788):
++	 *   [4:3] MODE, [5] EN_M.  Vendor order is MODE first, then EN_M
++	 * (mtk-clkbuf-dcxo.c: clk_buf_hw_ctrl -> xo_buf_ctrl).
++	 */
++	if (enable) {
++		/*
++		 * Android's clk_buf_ctrl reports "XO_WCN CTL: 3" and the
++		 * PMIC dump has CW00[5:3] = 0b011 (CO_BUF mode).  Use the
++		 * same mode instead of SW(0): the co-clock is what feeds
++		 * CONNSYS on this board.
++		 */
++		regmap_update_bits(g_regmap, 0x788, 0x38, 0x20);
++		udelay(400);
++	} else {
++		regmap_update_bits(g_regmap, 0x788, 0x20, 0x00);
++	}
++
++	/*
++	 * PMIF CONN_INF enable.  Android's clk_buf_ctrl shows the command
++	 * sequence "DCXO_CONN_ADDR0/WDATA0/ADDR1/WDATA1=0x44e 0x0 0x44e 0x1"
++	 * with CONN_INF_EN=1 when CONNSYS is up.
++	 */
++	regmap_write(g_regmap, 0x44e, 0);
++	udelay(100);
++	ret = regmap_write(g_regmap, 0x44e, enable ? 1 : 0);
++
++	WMT_PLAT_PR_INFO("clkbuf: XO_WCN %s (CW00=0x788, CONN_INF 0x44e) ret=%d\n",
++			 enable ? "on" : "off", ret);
++	return ret;
+ }
+ 
+ static VOID consys_set_if_pinmux(MTK_WCN_BOOL enable)
+@@ -556,8 +631,14 @@ static INT32 consys_polling_goto_idle(VOID)
+ 	WMT_PLAT_PR_INFO("0x18007104(0x%x)\n", CONSYS_REG_READ(conn_reg.mcu_conn_hif_on_base
+ 			+ CONSYS_CPUPCR_OFFSET));
+ 
+-	if (iRet != 0)
+-		return -WMT_ERRCODE_POLL_NOT_GOTO_IDLE;
++	if (iRet != 0) {
++		/* Diagnostic: the MCU ROM idle signature may differ on this
++		 * ROM revision. Keep going so the WFDMA download path can be
++		 * probed; restore the hard failure once understood.
++		 */
++		WMT_PLAT_PR_ERR("CONSYS MCU not in ROM idle, continuing anyway\n");
++		return 0;
++	}
+ 
+ 	return 0;
+ }
+@@ -579,16 +660,21 @@ int consys_platform_spm_conn_ctrl_mt6789(unsigned int enable)
+ 
+ 	if (enable) {
+ 		ret = pm_runtime_get_sync(&(pdev->dev));
+-		if (ret)
++		if (ret < 0)
+ 			WMT_PLAT_PR_INFO("pm_runtime_get_sync() fail(%d)\n", ret);
+-		else
+-			WMT_PLAT_PR_INFO("pm_runtime_get_sync() CONSYS ok\n");
++		else {
++			/* 1 means "already active", which is fine */
++			WMT_PLAT_PR_INFO("pm_runtime_get_sync() CONSYS ok(%d)\n", ret);
++			ret = 0;
++		}
+ 
+ 		ret = device_init_wakeup(&(pdev->dev), true);
+ 		if (ret)
+-			WMT_PLAT_PR_INFO("device_init_wakeup(true) fail.\n");
++			WMT_PLAT_PR_INFO("device_init_wakeup(true) fail(%d), ignored\n", ret);
+ 		else
+ 			WMT_PLAT_PR_INFO("device_init_wakeup(true) CONSYS ok\n");
++		/* wakeup capability is optional for the power-on sequence */
++		ret = 0;
+ 	} else {
+ 		ret = device_init_wakeup(&(pdev->dev), false);
+ 		if (ret)
+@@ -725,7 +811,10 @@ static INT32 polling_consys_chipid(VOID)
+ 
+ 	check = polling_consys_chipid_mt6789_gen(&consys_ver_id, &consys_fw_ver);
+ 	if (check == 0) {
+-		/* TODO: NEW API for ROM patch download */
++		/* The ROM patch must not be downloaded during the probe-time
++		 * A-die detection (adie id is still 0 then, and starting the
++		 * MCU early breaks the real power-on in pwr_on).
++		 */
+ 		if (mtk_wcn_consys_get_adie_chipid())
+ 			consys_dl_rom_patch(consys_ver_id, consys_fw_ver);
+ 	} else {
+@@ -756,6 +845,11 @@ static VOID consys_afe_reg_setting(VOID)
+ static VOID consys_emi_entry_address(VOID)
+ {
+ 	consys_emi_entry_address_mt6789_gen();
++
++	if (mcu_entry && conn_reg.mcu_base) {
++		CONSYS_REG_WRITE(conn_reg.mcu_base + 0x500, mcu_entry);
++		WMT_PLAT_PR_INFO("MCU entry forced to 0x%08x\n", mcu_entry);
++	}
+ }
+ 
+ static VOID consys_set_xo_osc_ctrl(VOID)
+@@ -806,7 +900,7 @@ static INT32 consys_hw_vcn33_ctrl(MTK_WCN_BOOL enable)
+ 			regmap_write(g_regmap, PMIC_RG_LDO_VCN33_HW0_OP_CFG_ADDR, 2); /* bit1=1 */
+ 		}
+ 	} else {
+-		if (reg_VCN33_BT)
++		if (reg_VCN33_BT && regulator_is_enabled(reg_VCN33_BT) > 0)
+ 			if (regulator_disable(reg_VCN33_BT))
+ 				WMT_PLAT_PR_INFO("disable VCN33 fail!\n");
+ 	}
+@@ -927,12 +1021,19 @@ static INT32 consys_hw_vcn18_ctrl(MTK_WCN_BOOL enable)
+ 				WMT_PLAT_PR_DBG("enable VCN18 ok\n");
+ 		}
+ #endif
+-		if (mtk_wcn_consys_get_adie_chipid() == PRIMARY_ADIE)
++		/*
++		 * This board is MT6631 (PRIMARY_ADIE), but the A-die id is
++		 * only known after it has been powered.  Default to the
++		 * primary rail when the id is still unknown, otherwise
++		 * VCN33_BT never turns on and the MCU reports
++		 * "Connsys A-die is not exist".
++		 */
++		if (mtk_wcn_consys_get_adie_chipid() != SECONDARY_ADIE)
+ 			consys_hw_vcn33_ctrl(enable);
+-		else if (mtk_wcn_consys_get_adie_chipid() == SECONDARY_ADIE)
++		else
+ 			consys_hw_vcn13_ctrl(enable);
+ 	} else {
+-		if (mtk_wcn_consys_get_adie_chipid() == PRIMARY_ADIE) {
++		if (mtk_wcn_consys_get_adie_chipid() != SECONDARY_ADIE) {
+ 			WMT_PLAT_PR_INFO("Turn off VCN33\n");
+ 			consys_hw_vcn33_ctrl(enable);
+ 		} else if (mtk_wcn_consys_get_adie_chipid() == SECONDARY_ADIE) {
+@@ -944,7 +1045,7 @@ static INT32 consys_hw_vcn18_ctrl(MTK_WCN_BOOL enable)
+ 		udelay(300);
+ 
+ 		WMT_PLAT_PR_INFO("Turn off VCN18\n");
+-		if (reg_VCN18) {
++		if (reg_VCN18 && regulator_is_enabled(reg_VCN18) > 0) {
+ 			if (regulator_disable(reg_VCN18))
+ 				WMT_PLAT_PR_INFO("disable VCN18 fail!\n");
+ 		}
+@@ -1075,11 +1176,128 @@ static INT32 consys_hw_vcn_ctrl_after_idle(VOID)
+ 	return 0;
+ }
+ 
++#define CONSYS_EMI_MPU_BASE	0x10226100
++#define CONSYS_EMI_MPU_REGION	23
++
++/*
++ * Program the EMI MPU region covering the CONNSYS EMI window.
++ *
++ * On Android the bootloader (LK, from the "mblock" table) leaves this region
++ * configured; U-Boot does not, and without it the CONNSYS MCU faults when it
++ * tries to fetch its ROM patch from EMI (COM_REG0 never becomes 0x1d1e).
++ *
++ * Encoding (same as the ATF writer):
++ *   start = (pa >> 16) - 0x4000
++ *   end   = ((pa + size - 1) >> 16) - 0x4001
++ *   APC   = 3 bits per domain, 0 == no protection (AP + CONN allowed).
++ */
+ static INT32 consys_emi_mpu_set_region_protection(VOID)
+ {
++	void __iomem *mpu;
++	u32 start, end;
++
++	if (!gConEmiPhyBase || !gConEmiSize)
++		return -1;
++
++	mpu = ioremap(CONSYS_EMI_MPU_BASE, 0x400);
++	if (!mpu) {
++		WMT_PLAT_PR_ERR("emi_mpu: ioremap fail\n");
++		return -1;
++	}
++
++	start = ((u32)(gConEmiPhyBase >> 16) & 0xffff) - 0x4000;
++	end = ((u32)((gConEmiPhyBase + gConEmiSize - 1) >> 16) & 0xffff) - 0x4001;
++
++	writel(start, mpu + CONSYS_EMI_MPU_REGION * 4);
++	writel(end, mpu + 0x100 + CONSYS_EMI_MPU_REGION * 4);
++	/* domains 0..7 and 8..15, all "no protection" */
++	writel(0, mpu + 0x200 + CONSYS_EMI_MPU_REGION * 4);
++	writel(0, mpu + 0x300 + CONSYS_EMI_MPU_REGION * 4);
++	wmb();
++
++	WMT_PLAT_PR_INFO("emi_mpu: region %u = 0x%x..0x%x (AP+CONN no protection)\n",
++			 CONSYS_EMI_MPU_REGION, start, end);
++
++	iounmap(mpu);
+ 	return 0;
+ }
+ 
++/*
++ * Optional preload of the CONNAC2 RAM images into the CONSYS EMI window.
++ *
++ * This duplicates mtk_wcn_soc_rom_patch_dwn() with a selectable file set and
++ * is disabled by default (preload_ram=0).  The regular path (klaunch +
++ * mtk_wcn_soc_rom_patch_dwn) already writes the E1 images to EMI:
++ * MCU at +0x0, BT at +0x170000, WiFi at +0x2a0000.  Each file starts with a
++ * struct wmt_rom_patch header (48 bytes); the window offset is in u32 @ +24.
++ */
++int wmt_preload_ram = 0;
++module_param_named(preload_ram, wmt_preload_ram, int, 0644);
++
++/*
++ * Size of struct wmt_rom_patch (wmt_core.h): ucDateTime[16] + ucPLat[4] +
++ * u2HwVer + u2SwVer + u4PatchAddr + u4PatchType + u4CRC[4] = 48 bytes.
++ * The patch address sits at offset 24; only bytes [0..2] are the offset.
++ */
++#define WMT_ROM_PATCH_HDR	48
++
++static INT32 consys_preload_ram_code(VOID)
++{
++	static const char * const fw_names[3] = {
++		"soc2_2_ram_mcu_1d_1_hdr.bin",
++		"soc2_2_ram_bt_1d_1_hdr.bin",
++		"soc2_2_ram_wifi_1d_1_hdr.bin",
++	};
++	/* CONSYS_EMI_COREDUMP_OFFSET + CONSYS_EMI_RAM_*_BUILDTIME_OFFSET */
++	static const u32 btime_off[3] = { 0x88320, 0x88300, 0x88310 };
++	const struct firmware *fw;
++	u8 __iomem *emi;
++	int i;
++	int loaded = 0;
++
++	if (!wmt_preload_ram)
++		return 0;
++
++	if (!gConEmiPhyBase || !gConEmiSize)
++		return -1;
++
++	emi = ioremap(gConEmiPhyBase, gConEmiSize);
++	if (!emi)
++		return -1;
++
++	for (i = 0; i < 3; i++) {
++		u32 hdr, off;
++		u32 body;
++
++		if (firmware_request_nowarn(&fw, fw_names[i], NULL)) {
++			WMT_PLAT_PR_ERR("preload: %s not found\n", fw_names[i]);
++			continue;
++		}
++		if (fw->size < WMT_ROM_PATCH_HDR) {
++			release_firmware(fw);
++			continue;
++		}
++		hdr = le32_to_cpu(*(const __le32 *)(fw->data + 24));
++		off = hdr & 0x00ffff00;
++		body = fw->size - WMT_ROM_PATCH_HDR;
++		if (off + body > gConEmiSize) {
++			WMT_PLAT_PR_ERR("preload: %s off 0x%x too big\n",
++					fw_names[i], off);
++			release_firmware(fw);
++			continue;
++		}
++		memcpy_toio(emi + off, fw->data + WMT_ROM_PATCH_HDR, body);
++		memcpy_toio(emi + btime_off[i], fw->data, 16);
++		WMT_PLAT_PR_INFO("preload: %s -> +0x%06x (%u bytes)\n",
++				 fw_names[i], off, body);
++		release_firmware(fw);
++		loaded++;
++	}
++
++	iounmap(emi);
++	return loaded == 3 ? 0 : -1;
++}
++
+ static UINT32 consys_emi_set_remapping_reg(VOID)
+ {
+ 	/* For direct path */
+@@ -1317,6 +1535,12 @@ static UINT32 consys_adie_chipid_checking_flow(UINT32 adie)
+ 	if (wmt_plat_soc_co_clock_flag_get() == 0)
+ 		consys_hw_vcn28_ctrl(ENABLE);
+ #endif
++	/*
++	 * The A-die (MT6631) needs VCN33_BT to answer the RF SPI chip-id
++	 * read; without it the detect returns 0xffffffff and the machine
++	 * driver later skips the VCN33 rail entirely.
++	 */
++	consys_hw_vcn33_ctrl(ENABLE);
+ 	consys_set_if_pinmux(ENABLE);
+ 	WMT_PLAT_PR_DBG("consys_set_if_pinmux ok\n");
+ 	udelay(150);
+@@ -1343,6 +1567,11 @@ static UINT32 consys_adie_chipid_checking_flow(UINT32 adie)
+ 			CONSYS_REG_READ(conn_reg.mcu_top_misc_on_base + CONN_ON_ADIE_CTL_OFFSET)
+ 			| 0x1);
+ 
++	WMT_PLAT_PR_INFO("adie: spi_top_misc=0x%x adie_ctl=0x%x spi_base=0x%x\n",
++		conn_reg.mcu_top_misc_on_base,
++		CONSYS_REG_READ(conn_reg.mcu_top_misc_on_base + CONN_ON_ADIE_CTL_OFFSET),
++		CONSYS_REG_READ(conn_rf_spi_base));
++
+ 	while (retry-- > 0) {
+ 		if ((CONSYS_REG_READ(conn_rf_spi_base) & 0x1) == 0)
+ 			break;
+@@ -1363,6 +1592,9 @@ static UINT32 consys_adie_chipid_checking_flow(UINT32 adie)
+ 	}
+ 
+ 	chipid = CONSYS_REG_READ(conn_rf_spi_base + SPI_TOP_RDAT) >> 16;
++	WMT_PLAT_PR_INFO("adie: spi_base=0x%x rdat=0x%x chipid=0x%x retry=%d\n",
++		CONSYS_REG_READ(conn_rf_spi_base),
++		CONSYS_REG_READ(conn_rf_spi_base + SPI_TOP_RDAT), chipid, retry);
+ 
+ 	CONSYS_REG_WRITE(conn_reg.mcu_top_misc_on_base + CONN_ON_ADIE_CTL_OFFSET,
+ 			CONSYS_REG_READ(conn_reg.mcu_top_misc_on_base + CONN_ON_ADIE_CTL_OFFSET)
+@@ -1394,6 +1626,11 @@ static INT32 consys_adie_chipid_detect(VOID)
+ 	INT32 chipid = -1;
+ 	UINT32 retry = 3;
+ 
++	if (adie_override) {
++		WMT_PLAT_PR_INFO("A-die chip id forced to 0x%x\n", adie_override);
++		return adie_override;
++	}
++
+ 	while ((retry-- > 0) && (chipid == -1)) {
+ 		if (consys_adie_chipid_checking_flow(PRIMARY_ADIE) == PRIMARY_ADIE)
+ 			chipid = PRIMARY_ADIE;
+@@ -2104,7 +2341,7 @@ static INT32 consys_common_dump(const char *trg_str)
+ 	ret += dump_conn_mcu_uart_dbg_loop_mt6789(trg_str);
+ 	ret += dump_conn_cfg_on_Debug_Signal_mt6789(trg_str);
+ 	ret += dump_conn_cfg_on_register_mt6789(trg_str);
+-	/* Not dump_conn_cmdbt_debug_signal to prevent hang issue */
++	ret += dump_conn_cmdbt_debug_signal_mt6789(trg_str);
+ 	ret += dump_conn_cmdbt_register_mt6789(trg_str);
+ 	ret += dump_conn_emi_detect_mt6789(trg_str);
+ 	ret += dump_conn_cmdbt_debug_mt6789(trg_str);
+diff --git a/drivers/mediatek/connectivity/common/common_main/platform/mtk_wcn_consys_hw.c b/drivers/mediatek/connectivity/common/common_main/platform/mtk_wcn_consys_hw.c
+index 9b02a92..33d543f 100644
+--- a/drivers/mediatek/connectivity/common/common_main/platform/mtk_wcn_consys_hw.c
++++ b/drivers/mediatek/connectivity/common/common_main/platform/mtk_wcn_consys_hw.c
+@@ -174,10 +174,12 @@ static void plat_resume_handler(struct work_struct *work);
+ struct regmap *g_regmap;
+ #endif
+ 
+-static int wmt_thermal_get_temp_cb(struct thermal_zone_device *tz, int *temp);
+-static const struct thermal_zone_device_ops tz_wmt_thermal_ops = {
++static int wmt_thermal_get_temp_cb(void *data, int *temp);
++#if 0 /* thermal API not ported yet */
++static const struct thermal_zone_of_device_ops tz_wmt_thermal_ops = {
+ 	.get_temp = wmt_thermal_get_temp_cb,
+ };
++#endif
+ 
+ /*******************************************************************************
+ *                           P R I V A T E   D A T A
+@@ -235,6 +237,48 @@ P_WMT_CONSYS_IC_OPS mtk_wcn_get_consys_ic_ops(VOID)
+ }
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0))
++static void mtk_wcn_pmic_dump(void);
++
++static int pmic_dump;
++
++static int pmic_dump_set(const char *val, const struct kernel_param *kp)
++{
++	int ret = kstrtoint(val, 0, &pmic_dump);
++
++	if (!ret && pmic_dump)
++		mtk_wcn_pmic_dump();
++	return ret;
++}
++
++static const struct kernel_param_ops pmic_dump_ops = {
++	.set = pmic_dump_set,
++	.get = param_get_int,
++};
++module_param_cb(pmic_dump, &pmic_dump_ops, &pmic_dump, 0644);
++
++static void mtk_wcn_pmic_dump(void)
++{
++	static const struct { u32 from, to; } r[] = {
++		{ 0x0000, 0x01ff },
++		{ 0x0400, 0x04ff },
++		{ 0x0700, 0x07ff },
++		{ 0x1c00, 0x1dff },
++	};
++	u32 a, v;
++	int i;
++
++	if (!pmic_dump || !g_regmap)
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(r); i++) {
++		for (a = r[i].from; a <= r[i].to; a += 2) {
++			if (regmap_read(g_regmap, a, &v))
++				continue;
++			pr_info("pmicdbg: %04x: %04x\n", a, v & 0xffff);
++		}
++	}
++}
++
+ static VOID mtk_wcn_get_regmap(struct platform_device *pdev)
+ {
+ 	struct device_node *pmic_node;
+@@ -324,7 +368,7 @@ static int wmt_allocate_connsys_emi_by_lk2(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int wmt_thermal_get_temp_cb(struct thermal_zone_device *tz, int *temp)
++static int wmt_thermal_get_temp_cb(void *data, int *temp)
+ {
+ #define MAX_PRINT_TEMP     70000 /* Max temperature for print log */
+ 
+@@ -347,16 +391,9 @@ static INT32 wmt_thermal_register(struct platform_device *pdev)
+ 	struct thermal_zone_device *tz;
+ 	int ret;
+ 
+-	/* register thermal zone */
+-	tz = devm_thermal_of_zone_register(
+-		&pdev->dev, 0, NULL, &tz_wmt_thermal_ops);
+-
+-	if (IS_ERR(tz)) {
+-		ret = PTR_ERR(tz);
+-		WMT_PLAT_PR_INFO("Failed to register thermal zone device %d\n", ret);
+-		return -1;
+-	}
+-	WMT_PLAT_PR_INFO("Register thermal zone device.\n");
++	/* thermal zone registration not ported yet */
++	(void)tz;
++	(void)ret;
+ 	return 0;
+ }
+ 
+@@ -381,10 +418,16 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 		return -1;
+ 	}
+ 
+-	if (wmt_allocate_connsys_emi(pdev) < 0)
+-		wmt_allocate_connsys_emi_by_lk2(pdev);
++	{
++		INT32 emi_ret = wmt_allocate_connsys_emi(pdev);
+ 
+-	wmt_thermal_register(pdev);
++		WMT_PLAT_PR_INFO("probe: allocate_connsys_emi ret=%d\n", emi_ret);
++		if (emi_ret < 0)
++			WMT_PLAT_PR_INFO("probe: allocate_by_lk2 ret=%d\n",
++					 wmt_allocate_connsys_emi_by_lk2(pdev));
++	}
++
++	WMT_PLAT_PR_INFO("probe: thermal_register ret=%d\n", wmt_thermal_register(pdev));
+ 
+ 	if (wmt_consys_ic_ops->consys_ic_need_store_pdev) {
+ 		if (wmt_consys_ic_ops->consys_ic_need_store_pdev() == MTK_WCN_BOOL_TRUE) {
+@@ -400,6 +443,7 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 	else
+ 		iRet = -1;
+ 
++	WMT_PLAT_PR_INFO("probe: read_reg_from_dts ret=%d\n", iRet);
+ 	if (iRet)
+ 		return iRet;
+ 
+@@ -408,14 +452,11 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 	else
+ 		iRet = -1;
+ 
++	WMT_PLAT_PR_INFO("probe: clk_get_from_dts ret=%d\n", iRet);
+ 	if (iRet)
+ 		return iRet;
+ 
+ 	if (gConEmiPhyBase) {
+-		/* set emi mpu permission before access it */
+-		if (wmt_consys_ic_ops->consys_ic_emi_mpu_set_region_protection)
+-			wmt_consys_ic_ops->consys_ic_emi_mpu_set_region_protection();
+-
+ 		pConnsysEmiStart = ioremap(gConEmiPhyBase, gConEmiSize);
+ 		WMT_PLAT_PR_INFO("Clearing Connsys EMI (virtual(0x%p) physical(0x%pa)) %llu bytes\n",
+ 				   pConnsysEmiStart, &gConEmiPhyBase, gConEmiSize);
+@@ -423,6 +464,8 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 		iounmap(pConnsysEmiStart);
+ 		pConnsysEmiStart = NULL;
+ 
++		if (wmt_consys_ic_ops->consys_ic_emi_mpu_set_region_protection)
++			wmt_consys_ic_ops->consys_ic_emi_mpu_set_region_protection();
+ 		if (wmt_consys_ic_ops->consys_ic_emi_set_remapping_reg)
+ 			wmt_consys_ic_ops->consys_ic_emi_set_remapping_reg();
+ 		if (wmt_consys_ic_ops->consys_ic_emi_coredump_remapping)
+@@ -445,11 +488,15 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0))
+ 	mtk_wcn_get_regmap(pdev);
++	mtk_wcn_pmic_dump();
+ #endif
+ 	if (wmt_consys_ic_ops->consys_ic_pmic_get_from_dts)
+-		wmt_consys_ic_ops->consys_ic_pmic_get_from_dts(pdev);
++		WMT_PLAT_PR_INFO("probe: pmic_get_from_dts ret=%d\n",
++				 wmt_consys_ic_ops->consys_ic_pmic_get_from_dts(pdev));
+ 
+ 	consys_pinctrl = devm_pinctrl_get(&pdev->dev);
++	WMT_PLAT_PR_INFO("probe: pinctrl=%ld\n", IS_ERR(consys_pinctrl) ?
++			 PTR_ERR(consys_pinctrl) : 0L);
+ 	if (IS_ERR(consys_pinctrl)) {
+ 		WMT_PLAT_PR_ERR("cannot find consys pinctrl.\n");
+ 		consys_pinctrl = NULL;
+@@ -486,6 +533,7 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 	INIT_WORK(&plt_resume_worker, plat_resume_handler);
+ 
+ 	atomic_set(&g_probe_called, 1);
++	WMT_PLAT_PR_INFO("probe: done\n");
+ 
+ 	return 0;
+ }
+@@ -515,7 +563,7 @@ static void mtk_wmt_remove(struct platform_device *pdev)
+ 
+ static int mtk_wmt_suspend(void)
+ {
+-	WMT_PLAT_PR_DBG(" mtk_wmt_suspend !!");
++	WMT_PLAT_PR_INFO(" mtk_wmt_suspend !!");
+ 
+ 	mtk_wcn_consys_sleep_info_clear();
+ 	connsys_dedicated_log_set_ap_state(0);
+@@ -570,7 +618,7 @@ static void plat_resume_handler(struct work_struct *work)
+ 
+ static int mtk_wmt_resume(void)
+ {
+-	WMT_PLAT_PR_DBG(" mtk_wmt_resume !!");
++	WMT_PLAT_PR_INFO(" mtk_wmt_resume !!");
+ 	schedule_work(&plt_resume_worker);
+ 	connsys_dedicated_log_set_ap_state(1);
+ 
+@@ -763,6 +811,15 @@ INT32 mtk_wcn_consys_hw_reg_ctrl(UINT32 on, UINT32 co_clock_type)
+ 			wmt_consys_ic_ops->consys_ic_set_mcu_mem_pdn_delay();
+ 		if (wmt_consys_ic_ops->consys_ic_bus_config_gps_access_tia)
+ 			wmt_consys_ic_ops->consys_ic_bus_config_gps_access_tia();
++		/* The CONNSYS MCU executes the RAM images from its EMI window
++		 * right after reset release; the bootloader used to preload
++		 * them (LK consys_init_wifi), so do it here as well.
++		 */
++		if (wmt_consys_ic_ops->consys_ic_preload_ram_code) {
++			INT32 preload_ret = wmt_consys_ic_ops->consys_ic_preload_ram_code();
++
++			WMT_PLAT_PR_INFO("CONSYS RAM preload ret=%d\n", preload_ret);
++		}
+ 		if (wmt_consys_ic_ops->consys_ic_hw_reset_bit_set)
+ 			wmt_consys_ic_ops->consys_ic_hw_reset_bit_set(DISABLE);
+ 
+@@ -897,7 +954,7 @@ INT32 mtk_wcn_consys_detect_adie_chipid(UINT32 co_clock_type)
+ 	return chipid;
+ }
+ 
+-struct pinctrl *mtk_wcn_consys_get_pinctrl()
++struct pinctrl *mtk_wcn_consys_get_pinctrl(void)
+ {
+ 	return consys_pinctrl;
+ }
+@@ -975,6 +1032,7 @@ INT32 mtk_wcn_consys_hw_pwr_on(UINT32 co_clock_type)
+ 
+ 	return iRet;
+ }
++EXPORT_SYMBOL(mtk_wcn_consys_hw_pwr_on);
+ 
+ INT32 mtk_wcn_consys_hw_pwr_off(UINT32 co_clock_type)
+ {
+@@ -1057,9 +1115,13 @@ INT32 mtk_wcn_consys_hw_init(VOID)
+ 	INT32 iRet = -1, retry = 0;
+ 
+ 	iRet = platform_driver_register(&mtk_wmt_dev_drv);
+-	if (iRet)
++	if (iRet == -EBUSY) {
++		/* already registered by an earlier call (init script + manual) */
++		WMT_PLAT_PR_INFO("WMT platform driver already registered, reusing\n");
++		iRet = 0;
++	} else if (iRet)
+ 		WMT_PLAT_PR_ERR("WMT platform driver registered failed(%d)\n", iRet);
+-	else {
++	if (iRet == 0) {
+ 		while (atomic_read(&g_probe_called) == 0 && retry < 100) {
+ 			osal_sleep_ms(50);
+ 			retry++;
+@@ -1067,6 +1129,12 @@ INT32 mtk_wcn_consys_hw_init(VOID)
+ 		}
+ 	}
+ 
++	if (atomic_read(&g_probe_called) == 0 || !wmt_consys_ic_ops) {
++		WMT_PLAT_PR_ERR("wmt consys probe not done (ops=%p), abort\n",
++				wmt_consys_ic_ops);
++		return -1;
++	}
++
+ 	if (wmt_consys_ic_ops->consys_ic_pmic_register_device) {
+ 		iRet = wmt_consys_ic_ops->consys_ic_pmic_register_device();
+ 		if (iRet)
+diff --git a/drivers/mediatek/connectivity/common/wmt_build_in_adapter.c b/drivers/mediatek/connectivity/common/wmt_build_in_adapter.c
+index a541e75..7572857 100644
+--- a/drivers/mediatek/connectivity/common/wmt_build_in_adapter.c
++++ b/drivers/mediatek/connectivity/common/wmt_build_in_adapter.c
+@@ -1,3 +1,4 @@
++#include <linux/q25_compat.h>
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+  * Copyright (c) 2019 MediaTek Inc.
+diff --git a/drivers/mediatek/connectivity/connfem/Kbuild b/drivers/mediatek/connectivity/connfem/Kbuild
+index 2909751..c4f7289 100644
+--- a/drivers/mediatek/connectivity/connfem/Kbuild
++++ b/drivers/mediatek/connectivity/connfem/Kbuild
+@@ -1,4 +1,4 @@
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ ###############################################################################
+ # Necessary Check
+ ###############################################################################
+diff --git a/drivers/mediatek/connectivity/connfem/Makefile b/drivers/mediatek/connectivity/connfem/Makefile
+index 61606b5..772181c 100644
+--- a/drivers/mediatek/connectivity/connfem/Makefile
++++ b/drivers/mediatek/connectivity/connfem/Makefile
+@@ -1,5 +1,5 @@
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ all:
+ 	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
+ 
+diff --git a/drivers/mediatek/connectivity/power_throttling/adapter.c b/drivers/mediatek/connectivity/power_throttling/adapter.c
+index c676315..a90b110 100644
+--- a/drivers/mediatek/connectivity/power_throttling/adapter.c
++++ b/drivers/mediatek/connectivity/power_throttling/adapter.c
+@@ -1,3 +1,4 @@
++#include <linux/q25_compat.h>
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+  * Copyright (c) 2019 MediaTek Inc.
+diff --git a/drivers/mediatek/connectivity/wlan/adaptor/Makefile b/drivers/mediatek/connectivity/wlan/adaptor/Makefile
+index 394eb36..32d4eac 100644
+--- a/drivers/mediatek/connectivity/wlan/adaptor/Makefile
++++ b/drivers/mediatek/connectivity/wlan/adaptor/Makefile
+@@ -1,5 +1,5 @@
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ ###############################################################################
+ # Necessary Check
+ 
+diff --git a/drivers/mediatek/connectivity/wlan/adaptor/include/wlan_ring.h b/drivers/mediatek/connectivity/wlan/adaptor/include/wlan_ring.h
+index 0c1cc17..eac2ffb 100644
+--- a/drivers/mediatek/connectivity/wlan/adaptor/include/wlan_ring.h
++++ b/drivers/mediatek/connectivity/wlan/adaptor/include/wlan_ring.h
+@@ -7,6 +7,8 @@
+ #ifndef _WLAN_RING_H_
+ #define _WLAN_RING_H_
+ 
++#ifndef _RING_H_
++/* conninfra and common/debug_utility both ship a struct ring; keep one */
+ struct ring {
+ 	/* addr where ring buffer starts */
+ 	void *base;
+@@ -28,6 +30,7 @@ struct ring_segment {
+ 	/* the size to be read/write after this segment completed */
+ 	unsigned int remain;
+ };
++#endif /* _RING_H_ */
+ 
+ void wlan_ring_init(void *base, unsigned int max_size, unsigned int read,
+ 	unsigned int write, struct ring *ring);
+diff --git a/drivers/mediatek/connectivity/wlan/core/gen4m/Makefile b/drivers/mediatek/connectivity/wlan/core/gen4m/Makefile
+index 10764ee..3bdeace 100644
+--- a/drivers/mediatek/connectivity/wlan/core/gen4m/Makefile
++++ b/drivers/mediatek/connectivity/wlan/core/gen4m/Makefile
+@@ -6,8 +6,8 @@ MTK_ANDROID_WMT := y
+ MTK_ANDROID_EMI := y
+ WIFI_IP_SET := 1
+ MTK_WLAN_SERVICE := yes
+-subdir-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++subdir-ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ ccflags-y +=
+ ifeq ($(CONFIG_MTK_PLATFORM),)
+ CONFIG_MTK_PLATFORM := mt$(WLAN_CHIP_ID)
+diff --git a/drivers/mediatek/eccci/Makefile b/drivers/mediatek/eccci/Makefile
+index 20c9593..2db1ec3 100644
+--- a/drivers/mediatek/eccci/Makefile
++++ b/drivers/mediatek/eccci/Makefile
+@@ -1,4 +1,4 @@
+-ccflags-y += -I/home/maxsun/zinwa-q25/drivers/include -I$(srctree)/drivers/misc/mediatek/eccci -include /home/maxsun/zinwa-q25/drivers/include/linux/q25_compat.h -Wno-error
++ccflags-y += -I/root/q25-work/q25/drivers/include -I$(srctree)/drivers/misc/mediatek/eccci -include /root/q25-work/q25/drivers/include/linux/q25_compat.h -Wno-error
+ #
+ # Copyright (C) 2016 MediaTek Inc.
+ #
