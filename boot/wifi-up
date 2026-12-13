@@ -32,7 +32,18 @@ done
 # Stages are split so gen4m can be loaded in between: --no-wifi stops after
 # power-on, --wifi-only does just the NVRAM load and the enable.
 if [ -x /bin/wmt-init ]; then
-	/bin/wmt-init --no-wifi
+	# CONNSYS power-on is not reliable on the first pass: the same binary run
+	# again over the same ioctls usually succeeds (calibration_table fail(-1)
+	# then sw_init fail:-36 on attempt one, clean on attempt two). Retry before
+	# declaring the radio dead, otherwise one flaky boot costs WiFi entirely.
+	i=0
+	while [ $i -lt 3 ]; do
+		i=$((i + 1))
+		out=$(/bin/wmt-init --no-wifi 2>&1)
+		echo "$out" | grep -q 'LPBK_POWER_CTRL(2): 0' && break
+		echo "wifi: power-on gagal (percobaan $i), ulang"
+		sleep 3
+	done
 	# Diag switch: exists so the stack can be brought up to power-on without
 	# gen4m and without the WiFi enable, which is the only way to test the
 	# shared WMT core / MCU / A-die over /dev/stpbt without the WiFi path

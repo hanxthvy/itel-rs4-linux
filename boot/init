@@ -54,11 +54,9 @@ mkdir -p /mnt
 ROOT=""
 NATIVE=""
 if mount -t ext4 -o rw /dev/sdc65 /mnt 2>/dev/null; then
-	# /voidroot is a real Void rootfs (glibc, runit), but CONNSYS power-on
-	# still fails there while it works on the Alpine root, so Void is opt-in:
-	# create /voidroot/.boot-me to switch. Otherwise boot the rootfs that is
-	# known to bring the radio up.
-	if [ -x /mnt/voidroot/sbin/init ] && [ -e /mnt/voidroot/.boot-me ]; then
+	# Void is the main userland now: xbps, runit, working WiFi. The Alpine root
+	# stays as a fallback and is used when /voidroot/.boot-alpine exists.
+	if [ -x /mnt/voidroot/sbin/init ] && [ ! -e /mnt/voidroot/.boot-alpine ]; then
 		ROOT=/mnt/voidroot
 		NATIVE=1
 	elif [ -x /mnt/sbin/init ]; then
@@ -112,6 +110,11 @@ EOS
 		chmod 755 "$ROOT/etc/sv/gadget-shell/run"
 		mkdir -p "$ROOT/etc/runit/runsvdir/default"
 		ln -sf /etc/sv/gadget-shell "$ROOT/etc/runit/runsvdir/default/gadget-shell"
+		# the WMT driver looks for WMT_SOC.cfg and the patch images under
+		# /vendor/firmware; Void has no such path, and without it CONNSYS
+		# power-on dies with sw_init -36 (WMT_ERRCODE_CALIBRATION_FAIL)
+		mkdir -p "$ROOT/vendor"
+		ln -sfn /lib/firmware "$ROOT/vendor/firmware"
 	fi
 	if [ -n "$NATIVE" ]; then
 		# udev autoloads gen4m from the 18000000.wifi platform device, which

@@ -21,10 +21,13 @@ Goal was a real Void userland (glibc, runit, xbps) instead of the Alpine one.
 
 ## What does not work yet
 
-CONNSYS power-on fails on this rootfs while succeeding on the Alpine one:
+WiFi power-on is flaky, and **the earlier claim that this rootfs was to blame was
+wrong**. The same Void rootfs brought `wlan0` up on 192.168.1.18, joined SSID
+`kasir` and pinged 1.1.1.1 at 12 ms on one boot, and failed on the next boot with
+nothing changed. The failure is inside CONNSYS (MCU stops answering STP right
+after the ROM patch), not in the userland.
 
-    [wmt-init] WMT_IOCTL_LPBK_POWER_CTRL(2): -1
-    [MTK-WIFI] WIFI_write[E]: WMT turn on WIFI fail!
+Full state, evidence and remaining hypotheses: `notes/wifi-open-issue.md`.
 
 What is already ruled out there:
 
@@ -39,14 +42,9 @@ What is already ruled out there:
 - the failure is `OPID(3) type(3) fail` on the WiFi enable, i.e. the WMT callback
   into the wlan driver, and `echo 1 > /dev/wmtWifi` then returns EIO.
 
-Next thing to try is diffing the two boots line by line around power-on, since
-the same kernel, same modules and same firmware behave differently across the
-two rootfs trees. Timing is the obvious candidate: on the Alpine root the stack
-is brought up ~5 s after boot by the shell init, on Void it is ~40 s from
-`/etc/rc.local`.
+## How boot selects a rootfs
 
-## How to switch
-
-Void is opt-in. `touch /voidroot/.boot-me` and reboot; remove it to go back.
-The default stays on the Alpine root because that is the one with a working
-radio.
+Void is the default: the initramfs picks `/voidroot` whenever it exists.
+`touch /voidroot/.boot-alpine` and reboot to fall back to the Alpine root at
+`/`; remove the file to return to Void. Alpine is only kept alive until Native
+Void + WiFi both hold, then it gets deleted.
