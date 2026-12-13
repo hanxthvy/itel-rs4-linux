@@ -128,8 +128,8 @@
 			no-map;
 		};
 
-		emi_mem: consys_emi@7e000000 {
-			reg = <0 0x7e000000 0 0x500000>;
+		emi_mem: consys_emi@7d000000 {
+			reg = <0 0x7d000000 0 0x500000>;
 			compatible = "mediatek,consys_emi_reserved";
 			no-map;
 		};
@@ -1725,7 +1725,7 @@
 			             <GIC_SPI 111 IRQ_TYPE_LEVEL_HIGH 0>,
 			             <GIC_SPI 411 IRQ_TYPE_LEVEL_HIGH 0>;
 			power-domains = <&spm MT6789_POWER_DOMAIN_CONN>;
-			emi-addr = <0x7e000000>;
+			emi-addr = <0x7d000000>;
 			emi-size = <0x500000>;
 			emi-alignment = <0x1000000>;
 			emi-max-addr = <0x80000000>;

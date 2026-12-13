@@ -1,84 +1,85 @@
-# Wi-Fi: where the CONNSYS power-on actually stops
+# Wi-Fi: the CONNSYS EMI window is 0x7d000000, not 0x7e000000
 
-Measured on the device, Dec 13 session. Every claim below has the probe that
-produced it; nothing here is carried over from another SoC's port.
+Measured on the device, Dec 13 session. Every claim below came from a probe or a
+log line; the earlier MPU theory is dead and was removed.
 
-## The symptom
+## The fix that worked
 
-    EMI verify soc2_2_ram_mcu_1d_1_hdr.bin: wrote 0x3420d047 read 0x00000000
-    EMI verify soc2_2_ram_wifi_1d_1_hdr.bin: wrote 0xa0020f46 read 0x00000000
-    EMI verify soc2_2_ram_bt_1d_1_hdr.bin: wrote 0x00049df0 read 0x00000000
+`emi-addr = <0x7e000000>` was wrong. That value is mt8781 (Q25) heritage, not
+this board's window. The real one is in the Android `mblock` table, still
+readable in the `expdb` partition:
 
-All three ROM patch images read back zero immediately after
-`osal_memcpy_toio()`. Everything downstream follows: the MCU never reaches ROM
-idle (`consys_polling_goto_idle: CONSYS MCU not in ROM idle, continuing anyway`,
-then power-on returns -7), and BTIF TX DMA never opens (`btif tx dma is not
-allowed`, `stp btif write fail, written(0)`).
+    mblock-R[32].start: 0x7d000000, size: 0x500000, name: consys_emi_reserved
 
-## What the probes ruled in, and out
+Changing the DT (`consys_emi@7e000000` -> `@7d000000`, `emi-addr` likewise) made
+the ROM patch land:
 
-`drivers/misc/emi_probe` (built as a module, `insmod` returns -EINVAL on purpose
-so it only runs once) did write/read pairs over ioremap:
+    EMI verify soc2_2_ram_mcu_1d_1_hdr.bin:  wrote 0x3420d047 read 0x3420d047
+    EMI verify soc2_2_ram_wifi_1d_1_hdr.bin: wrote 0xa0020f46 read 0xa0020f46
+    EMI verify soc2_2_ram_bt_1d_1_hdr.bin:   wrote 0x00049df0 read 0x00049df0
 
-    emiprobe: connsys-emi 7e000000 wrote deadbeef read 00000000
-    emiprobe: connsys-emi+17 7e170000 wrote feedface read 00000000
-    emiprobe: wifi-pool bf000000 wrote cafebabe read cafebabe
-    emiprobe: consys-reg 18002000 wrote 12345678 read 00008a00
+Before the change all three read back `0x00000000`. After it: HW version id
+`0x6789`, `load for patch frag` passes, `WMT-CORE: SW Rst succeed`. Direct probes
+agree — `0x7d000000`, `+0x170000`, `+0x2a0000` round-trip, and their original
+contents read back as `0x3420d047`, `0x00049df0`, `0xa0020f46`: exactly the patch
+words the old window had been silently dropping.
 
-Ordinary ioremap writes work on this kernel, and only the CONNSYS EMI window
-swallows them.
+A wrong window address explains everything the earlier session could not:
+`/dev/mem` "Bad address", ioremap writes vanishing, MPU registers reading zero.
+They were never the blockers — the AP was writing 16 MB outside the window.
 
-The remapping is *not* the problem:
+## Second, separate bug: the driver probes before the chip is on
 
-    emiprobe: connsys-remap 0x10001380=00007e00
+    [wlan][237]wlanProbe:(INIT ERROR) wlanProbe: probe failed, reason:3
 
-`0x10001380` is `topckgen + CONSYS_EMI_MAPPING_OFFSET (0x380)`; bits 20:4 hold
-`gConEmiPhyBase >> 20 == 0x7e0`, so the AP window really is `0x7e000000`, and
-CONNSYS reads through `0xf0088000` as documented. Both sides agree on the base.
+`reason:3` is `BUS_SET_IRQ_FAIL` in `wlanOnAtReset()`'s enum, at 5.19 s — before
+CONNSYS power-on, because udev autoloads `wlan_drv_gen4m_6789` from the
+`18000000.wifi` platform device. Reloading it *after* power-on works:
 
-The EMI MPU hypothesis is **dead**. `mt6789.c` does own a writer
-(`consys_emi_mpu_set_region_protection()`, at `0x10226100 + 23*4`) and
-`emi_mng_init()` never calls it on this build — the conninfra ops pointer is
-NULL because that object is not linked into `wmt_drv`. Calling it from
-`consys_hw_power_ctrl(true)` printed:
+    axiCsrIoremap: CSRBaseAddress ioremap region 0x100000 @ 0x18000000
+    _init_resv_mem: MPU-in-lk gWifiRsvMemSize: 0x600000
+    wlan 18000000.wifi: assigned reserved memory node wifi@bf000000
+    axiAllocHifMem: pucRsvMemBase[0xbf000000]
+    mtk_axi_probe: mtk_axi_probe() done, ret: 0
+    initWlan::End
 
-    emi_mpu: region 23 = 0x3e00..0x3e4e (AP+CONN no protection)
+So the load order wants to be WMT stack -> power-on -> gen4m, with gen4m
+blacklisted from udev autoload (it cannot succeed earlier). Not wired up yet.
 
-and changed nothing: the read-back stayed zero. A direct scan of both
-`0x10222000` and `0x10226100` then read **zero for all 32 regions**, including
-the one just written — impossible for a live EMI MPU, since the bootloader
-leaves ports configured. The base address taken from the Q25 port is wrong for
-MT6789, so that function writes into nothing. The call was reverted; do not
-re-add it until the base is measured.
+## Third stage, where it currently stops
 
-`/dev/mem` cannot help here: reads of the window return `Bad address`, so the
-framebuffer-cache trick used for the display early-peek does not apply.
+`echo 1 > /dev/wmtWifi` now reaches the MCU, and the MCU faults:
+
+    <EXCEPTION>, id=0x8 IDLE, isr=0x0, irq=0x16, lr=0x21F8A, ipc=0x21FE2, eva=0x21FE2
+    [STP] stp_tx_timeout_handler:[W] Starting coredump, skip tx retry
+
+Immediately before it:
+
+    [wlan][235]kalSetEmiMpuProtection:(SW4 WARN) EMI MPU function is not defined
+    [WMT-CONSYS-HW][I]consys_set_mcif_emi_mpu_protection:Setup region 23 for domain 0 as SEC_R_NSEC_R
+
+`kalSetEmiMpuProtection` is a stub in this build (conninfra EMI ops not linked),
+so WLAN cannot protect its own buffer; instead the CONNSYS side sets region 23 to
+`SEC_R_NSEC_R` as WiFi comes up. The fault is at `eva=0x21FE2` inside what the log
+calls `Patch` memory — i.e. inside the firmware image the AP just wrote. Next
+question: does that region-23 protection cut the MCU off from its own patch area,
+and what does the coredump say. Not investigated.
 
 ## Dead ends, recorded so nobody repeats them
 
+- **Do not** reuse an MPU base from another SoC's port. `0x10226100` and
+  `0x10222000` both read zero for all 32 regions on this chip; MTK programs the
+  EMI MPU through ATF/SMC, not over the AP's register bus. That is also why the
+  `consys_emi_mpu_set_region_protection()` call was reverted — it wrote nowhere.
 - `device/lk.dtb` is not a devicetree (all `0xff`, no `0xd00dfeed`).
-- `device/lk.img` is a packed bootloader: seven zlib candidates, none
-  decompress, and no `emi`/`mpu`/`consys` string survives in plaintext, so the
-  MPU base cannot be carved out by hand.
-- `/root/projects/s666ln-linux/work/vendor_boot_b.img` has a dtbo header at
-  667648 whose `dt_entries_offset` is 32 but `dt_size_values` is 1: the blob is
-  truncated, and no entry can be extracted.
-- `vendor_dlkm.img` keeps only the `"emi-addr"` *property name*; the value
-  lives in the dtbo, which is the file that is missing.
-
-## What would settle it
-
-In order of usefulness:
-
-1. `dtbo.img` or an intact `vendor_boot` from either slot — carries the vendor
-   `emi-addr`/`emi-size` for `consys@18002000` and pins the window.
-2. On stock Android (slot b still has a stock boot image): `busybox devmem`
-   around `0x10226000`..`0x10226400`, which gives both the real MPU base and
-   the region number CONNSYS uses.
-3. A dump of the CONNSYS EMI window from Android with Wi-Fi up, to compare
-   against `0x7e000000` — it may not be the same physical window at all.
-
-Until one of those exists, the honest state is: the stack loads, the A-die
-answers, hardware init plus clock and PMIC sequencing run, the remap is
-correct, and the only failure is the AP's access to the EMI window — exactly
-the piece Android's bootloader configures and the Q25 chain does not.
+- `device/lk.img` carries no plaintext MPU base: seven zlib candidates, none
+  decompress, no `emi`/`mpu`/`consys` strings survive.
+- `vendor_boot_b.img` has a dtbo header at 667648 with `dt_size_values = 1`:
+  truncated, no entry extractable.
+- **Never** blind-write across `0x70000000..0x80000000` to hunt for a window. One
+  such scan reset the phone. Only write addresses already known to be ours.
+- `kalSetEmiMpuProtection` printing "function is not defined" is expected in this
+  build, not a symptom to chase on its own.
+- The `0x7e000000` value appears in `topckgen` remap reads
+  (`0x10001380 = 0x7e00`) because the driver programs the remap *from* the DT
+  value; it agreeing with the DT proves nothing about the address being right.

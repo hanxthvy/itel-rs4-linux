@@ -228,12 +228,23 @@ that is perfectly fine. `tools/build-s666ln.sh` refuses to build if
 
 With that, the bring-up gets much further than before: the A-die answers
 (`0x6631`), the ROM patch downloads (`soc2_2_ram_mcu_1d_1_hdr.bin`), and the
-CONNSYS MCU is visibly running (its PC moves in `consys_poll_cpupcr_dump`). It
-still fails at the end: `consys_polling_goto_idle` never sees the MCU idle, so
-power-on returns -7, and the STP/BTIF transport then reports
-`stp btif write fail, written(0)`. The devicetree matched the source tree byte for
-byte on the `consys`, `btif` and EMI nodes, so the remaining difference is
-inside the sequence or the firmware set, not the hardware description.
+CONNSYS MCU is visibly running (its PC moves in `consys_poll_cpupcr_dump`).
+
+The reason it then stalled was the EMI window address, not the sequence. The DT
+carried `emi-addr = <0x7e000000>`, which is mt8781 (Q25) heritage. This board's
+window is `0x7d000000`: the Android `mblock` table still readable in the `expdb`
+partition says `mblock-R[32].start: 0x7d000000, size: 0x500000, name:
+consys_emi_reserved`. Every write meant for the ROM patch was landing 16 MB
+outside the window and being dropped, which is why the patches read back zero and
+the MCU never reached idle. With `emi-addr = <0x7d000000>` all three images read
+back what was written, `HW version id 0x6789` is reported, and `SW Rst` succeeds.
+
+Two separate things remain, both documented in `notes/wifi-emi-mpu.md`:
+`wlan_drv_gen4m_6789` is autoloaded by udev at 5 s and fails `wlanProbe` with
+`reason:3` (`BUS_SET_IRQ_FAIL`) because CONNSYS is not powered yet — reloading it
+after power-on probes cleanly — and `echo 1 > /dev/wmtWifi` then trips a firmware
+exception (`<EXCEPTION>, id=0x8 IDLE ... eva=0x21FE2`) right after CONNSYS sets
+EMI MPU region 23 to `SEC_R_NSEC_R`. Neither is the DT any more.
 
 ## Persistent root, and where it lives
 
