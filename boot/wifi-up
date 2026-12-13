@@ -13,7 +13,12 @@ D=${D:-/ko/connsys}
 # before the WiFi enable. Loading it here (or letting udev autoload it from the
 # 18000000.wifi platform device) fails with wlanProbe reason:3 =
 # BUS_SET_IRQ_FAIL because the chip is still off at that point.
-MODS="wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi bt_drv_connac1x"
+# bt_drv_connac1x is deliberately NOT in this list. It opens BTIF for its own
+# STP link the moment it loads, and BTIF allows a single user: CONNSYS_STP then
+# fails with "BTIF's user list is not empty" -> "STP open btif fail(-6)" ->
+# wmt_core_stp_init fail(-11), which reads exactly like a dead chip. It is
+# loaded after power-on succeeds, below.
+MODS="wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi"
 
 for m in $MODS; do
 	[ -e "$D/$m.ko" ] || continue
@@ -52,6 +57,17 @@ if [ -x /bin/wmt-init ]; then
 		echo "wifi: /etc/wifi-skip present, stopping after power-on"
 		exit 0
 	fi
+	# BT driver comes up only now. Loaded before power-on it grabs BTIF for its
+	# own STP link and CONNSYS_STP can never open it (see the MODS comment).
+	[ -e "$D/bt_drv_connac1x.ko" ] && insmod "$D/bt_drv_connac1x.ko"
+	# conninfra_shim satisfies the conninfra_* symbols btmtkbtif_unify imports.
+	# The vendored conninfra.ko cannot run next to wmt_drv (both want the consys
+	# node), so the shim forwards power requests to wmt and lets BT register
+	# its HCI device.
+	[ -e "$D/conninfra_shim.ko" ] && insmod "$D/conninfra_shim.ko"
+	# btmtkbtif_unify is the piece that actually registers hci0. Without it the
+	# STP-BT transport sits open and Bluetooth looks "loaded but dead".
+	[ -e "$D/btmtkbtif_unify.ko" ] && insmod "$D/btmtkbtif_unify.ko"
 	[ -e "$D/wlan_drv_gen4m_6789.ko" ] && insmod "$D/wlan_drv_gen4m_6789.ko"
 	/bin/wmt-init --wifi-only
 else
