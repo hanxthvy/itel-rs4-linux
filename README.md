@@ -48,7 +48,7 @@ evening:
   `make Image.gz` happily re-gzips the previous blob and the running tree stays
   the old one, which reads exactly like "the bootloader is passing its own DT".
   `tools/build-s666ln.sh` now declares that dependency, and
-  `chosen/hydra,dtb` in the dts is a marker to check the result against
+  `chosen/void,dtb` in the dts is a marker to check the result against
   `/proc/device-tree`. The stock boot image carries `dtb_size 0` because all of
   it is inside the kernel.
 - `CONFIG_INITRAMFS_SOURCE` points at a directory, so the initramfs is compiled
@@ -199,7 +199,7 @@ provides that one symbol and reports no memory rather than dragging the whole
 modem stack in. Wi-Fi bring-up therefore needs checking on hardware: if the
 firmware download fails, that stub is the first place to look.
 
-`hydra-net` (menu: status, scan, connect, dhcp, ping) drives it with
+`void-net` (menu: status, scan, connect, dhcp, ping) drives it with
 wpa_supplicant over wext, since gen4m is a full-MAC driver with no cfg80211.
 
 Load order is not the obvious one and is scripted in `boot/wifi-up` and

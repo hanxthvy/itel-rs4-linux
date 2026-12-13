@@ -17,7 +17,7 @@ tar -xzf "$W/alpine-minirootfs.tar.gz" -C "$STAGE"
 
 cp -a "$W/initramfs/ko" "$STAGE/ko"
 cp -a "$W/initramfs/usr/lib/." "$STAGE/usr/lib/" 2>/dev/null || true
-cp -a "$W/initramfs/bin/fboot" "$W/initramfs/bin/hydra-net" "$STAGE/bin/" 2>/dev/null || true
+cp -a "$W/initramfs/bin/fboot" "$W/initramfs/bin/void-net" "$STAGE/bin/" 2>/dev/null || true
 cp -a "$W/initramfs/usr/bin/fastfetch" "$STAGE/usr/bin/" 2>/dev/null || true
 cp -a "$W/initramfs/sbin/wpa_supplicant" "$STAGE/sbin/" 2>/dev/null || true
 cp -a "$W/initramfs/usr/sbin/iw" "$W/initramfs/usr/sbin/iwlist" "$STAGE/usr/sbin/" 2>/dev/null || true

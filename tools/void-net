@@ -1,5 +1,5 @@
 #!/bin/sh
-# hydra-net - network menu for Hydra Linux on the phone console.
+# void-net - network menu for Void Linux on the phone console.
 #
 # MTK's gen4m WLAN driver is full-MAC and wext based (no cfg80211), so the scan
 # goes through wireless-tools when it is installed and falls back to iw.
@@ -52,7 +52,7 @@ assoc() {
 menu() {
 	cat <<'EOF'
 
-  Hydra Linux - network
+  Void Linux - network
   ---------------------
   1  status
   2  scan wifi

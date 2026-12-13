@@ -1,6 +1,6 @@
 #!/bin/sh
 # Host side of the phone's USB network (NCM gadget on the phone, 10.15.19.82).
-# Gives Hydra Linux real internet over the cable, no radio driver involved.
+# Gives Void Linux real internet over the cable, no radio driver involved.
 set -e
 
 IF=$(grep -l "DRIVER=cdc_ncm" /sys/class/net/*/device/uevent 2>/dev/null \
