@@ -78,11 +78,15 @@ if [ -n "$ROOT" ]; then
 	# on the rootfs that is older than the kernel silently breaks every driver
 	# ("unknown parameter" was the clue). Merge, so connsys modules that only
 	# live on the rootfs survive.
-	[ -d /ko ] && cp -a /ko/. "$ROOT/ko/" 2>/dev/null
+	# Modules that live on the rootfs are authoritative once they exist there:
+	# copying the initramfs/Alpine copies over them on every boot throws away
+	# freshly built drivers (this is how a rebuilt wmt_drv.ko kept reverting to
+	# the stale one). -n: fill in what is missing, never clobber.
+	[ -d /ko ] && cp -an /ko/. "$ROOT/ko/" 2>/dev/null
 	# the CONNSYS modules live on the Alpine root, not in the initramfs; a real
 	# Void rootfs needs them copied in or wifi-up has nothing to insmod
 	if [ -n "$NATIVE" ] && [ -d /mnt/ko ]; then
-		cp -a /mnt/ko/. "$ROOT/ko/" 2>/dev/null
+		cp -an /mnt/ko/. "$ROOT/ko/" 2>/dev/null
 	fi
 	[ -f /bin/wifi-up ] && cp /bin/wifi-up "$ROOT/bin/wifi-up" 2>/dev/null
 	[ -f /bin/show ] && cp /bin/show "$ROOT/bin/show" 2>/dev/null
