@@ -76,5 +76,10 @@ if command -v wpa_supplicant >/dev/null 2>&1 && [ -f /etc/wpa_supplicant/wpa_sup
 		i=$((i + 1))
 	done
 
-	udhcpc -i wlan0 -b -q -t 5 2>/dev/null
+	# Alpine has busybox udhcpc, Void has dhcpcd; the position is the same.
+	if command -v udhcpc >/dev/null 2>&1; then
+		udhcpc -i wlan0 -b -q -t 5 2>/dev/null
+	elif command -v dhcpcd >/dev/null 2>&1; then
+		dhcpcd -q -t 10 wlan0 2>/dev/null
+	fi
 fi

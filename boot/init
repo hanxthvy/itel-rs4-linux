@@ -52,8 +52,16 @@ ip route add default via 10.15.19.1 dev usb0 2>/dev/null
 # Guarded at every step: any failure falls through to this shell.
 mkdir -p /mnt
 ROOT=""
+NATIVE=""
 if mount -t ext4 -o rw /dev/sdc65 /mnt 2>/dev/null; then
-	if [ -x /mnt/sbin/init ]; then
+	# /voidroot is a real Void rootfs (glibc, runit), but CONNSYS power-on
+	# still fails there while it works on the Alpine root, so Void is opt-in:
+	# create /voidroot/.boot-me to switch. Otherwise boot the rootfs that is
+	# known to bring the radio up.
+	if [ -x /mnt/voidroot/sbin/init ] && [ -e /mnt/voidroot/.boot-me ]; then
+		ROOT=/mnt/voidroot
+		NATIVE=1
+	elif [ -x /mnt/sbin/init ]; then
 		ROOT=/mnt
 	elif [ -x /mnt/void/sbin/init ]; then
 		ROOT=/mnt/void
@@ -73,16 +81,61 @@ if [ -n "$ROOT" ]; then
 	# ("unknown parameter" was the clue). Merge, so connsys modules that only
 	# live on the rootfs survive.
 	[ -d /ko ] && cp -a /ko/. "$ROOT/ko/" 2>/dev/null
+	# the CONNSYS modules live on the Alpine root, not in the initramfs; a real
+	# Void rootfs needs them copied in or wifi-up has nothing to insmod
+	if [ -n "$NATIVE" ] && [ -d /mnt/ko ]; then
+		cp -a /mnt/ko/. "$ROOT/ko/" 2>/dev/null
+	fi
 	[ -f /bin/wifi-up ] && cp /bin/wifi-up "$ROOT/bin/wifi-up" 2>/dev/null
 	[ -f /bin/show ] && cp /bin/show "$ROOT/bin/show" 2>/dev/null
 	[ -f /bin/fboot ] && cp /bin/fboot "$ROOT/bin/fboot" 2>/dev/null
+	[ -f /bin/void-net ] && cp /bin/void-net "$ROOT/bin/void-net" 2>/dev/null
+	# the Void rootfs is a separate tree, so it starts without our login key;
+	# carry it over from the Alpine root at /mnt
+	if [ -n "$NATIVE" ] && [ -f /mnt/root/.ssh/authorized_keys ]; then
+		mkdir -p "$ROOT/root/.ssh"
+		cp /mnt/root/.ssh/authorized_keys "$ROOT/root/.ssh/authorized_keys"
+		chmod 700 "$ROOT/root/.ssh"
+		chmod 600 "$ROOT/root/.ssh/authorized_keys"
+	fi
+	# a real rootfs has no shell on the USB gadget serial, which is how this
+	# board is usually reached; keep one there so a bad sshd config is never a
+	# brick. The service is written here because the initramfs is the only
+	# thing guaranteed to run on every boot.
+	if [ -n "$NATIVE" ]; then
+		mkdir -p "$ROOT/etc/sv/gadget-shell"
+		cat > "$ROOT/etc/sv/gadget-shell/run" <<'EOS'
+#!/bin/sh
+[ -e /dev/ttyGS0 ] || sleep 2
+exec sh </dev/ttyGS0 >/dev/ttyGS0 2>&1
+EOS
+		chmod 755 "$ROOT/etc/sv/gadget-shell/run"
+		mkdir -p "$ROOT/etc/runit/runsvdir/default"
+		ln -sf /etc/sv/gadget-shell "$ROOT/etc/runit/runsvdir/default/gadget-shell"
+	fi
+	if [ -n "$NATIVE" ]; then
+		# udev autoloads gen4m from the 18000000.wifi platform device, which
+		# probes CONNSYS before it is powered; wifi-up loads it at the right
+		# point instead.
+		mkdir -p "$ROOT/etc/modprobe.d"
+		echo 'blacklist wlan_drv_gen4m_6789' > \
+			"$ROOT/etc/modprobe.d/blacklist-connsys.conf" 2>/dev/null
+	fi
 	# CONNSYS bring-up binary and the two firmware blobs the WMT driver asks for
 	[ -f /bin/wmt-init ] && cp /bin/wmt-init "$ROOT/bin/wmt-init" 2>/dev/null
 	if [ -d /fw ]; then
 		mkdir -p "$ROOT/lib/firmware"
 		cp -n /fw/*.bin "$ROOT/lib/firmware/" 2>/dev/null
 	fi
-	[ -f /void-init ] && cp /void-init "$ROOT/sbin/init" 2>/dev/null
+	# WIFI_RAM_CODE / soc2_2 patch images and WMT_SOC.cfg only exist on the
+	# Alpine root; without them the CONNSYS firmware download fails
+	if [ -n "$NATIVE" ] && [ -d /mnt/lib/firmware ]; then
+		mkdir -p "$ROOT/lib/firmware"
+		cp -n /mnt/lib/firmware/* "$ROOT/lib/firmware/" 2>/dev/null
+	fi
+	# A real Void rootfs brings its own runit init; only our shell-init
+	# rootfs gets /void-init dropped in as /sbin/init.
+	[ -f /void-init ] && [ -z "$NATIVE" ] && cp /void-init "$ROOT/sbin/init" 2>/dev/null
 	# the template ships in the image; the real PSK is only ever on the rootfs
 	if [ -f /wpa_supplicant.conf ] && [ ! -f "$ROOT/etc/wpa_supplicant/wpa_supplicant.conf" ]; then
 		mkdir -p "$ROOT/etc/wpa_supplicant"
@@ -111,8 +164,8 @@ banner() {
 	echo
 }
 
-# the kernel log from the first seconds predates fbcon; replay it on the panel
-[ -e /dev/tty1 ] && dmesg > /dev/tty1 2>/dev/null
+# the kernel now logs to tty0 as it boots (loglevel=7, no quiet), so the panel
+# already shows the real boot log; a second dmesg dump here would duplicate it
 
 # one banner only: /dev/tty0 is an alias for the active VT, so writing both
 # printed it twice on the same screen
