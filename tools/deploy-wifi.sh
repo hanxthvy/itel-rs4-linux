@@ -34,7 +34,9 @@ wget -T 15 -q "$H/kernel/firmware/WIFI" -O /lib/firmware/WIFI 2>/dev/null
 mkdir -p /vendor && ln -sfn /lib/firmware /vendor/firmware
 
 echo "-- insmod"
-for m in wmt_ccci_stub wmt_drv wmt_chrdev_wifi connfem connadp btif_drv bt_drv_connac1x wlan_drv_gen4m_6789; do
+# wmt_drv imports symbols from btif_drv and connadp, so it goes last of the
+# core; gen4m stays out until CONNSYS is powered on (see boot/wifi-up).
+for m in wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi bt_drv_connac1x; do
 	lsmod | grep -q "^$m " && { echo "  $m sudah"; continue; }
 	printf '  %-20s ' "$m"
 	insmod "/ko/connsys/$m.ko" 2>/dev/null && echo ok || echo "gagal"
@@ -42,7 +44,12 @@ done
 
 sleep 2
 echo "-- connsys init"
-[ -x /bin/wmt-init ] && /bin/wmt-init 2>&1 | tail -3
+if [ -x /bin/wmt-init ]; then
+	/bin/wmt-init --no-wifi 2>&1 | tail -4
+	printf '  %-20s ' wlan_drv_gen4m_6789
+	insmod /ko/connsys/wlan_drv_gen4m_6789.ko 2>/dev/null && echo ok || echo "gagal"
+	/bin/wmt-init --wifi-only 2>&1 | tail -4
+fi
 
 echo "-- hasil"
 ip link show wlan0 2>/dev/null | head -2 || echo "  wlan0 belum ada"

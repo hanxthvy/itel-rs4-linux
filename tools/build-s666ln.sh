@@ -75,8 +75,14 @@ sync_board() {
 		cp "$REPO/boot/init" "$INITRD/init"
 		cp "$REPO/boot/void-init" "$INITRD/void-init"
 		cp "$REPO/boot/wifi-up" "$INITRD/bin/wifi-up" 2>/dev/null || true
+		# initramfs/init copies these two into the rootfs before switch_root,
+		# so a stale copy here silently overwrites whatever was installed on
+		# the rootfs. Rebuild wmt-init and ship it with the image.
+		"${CROSS}gcc" -O2 -static -o "$INITRD/bin/wmt-init" "$REPO/boot/wmt-init.c" ||
+			echo "warning: wmt-init build failed" >&2
 		cp "$REPO/boot/wpa_supplicant.conf" "$INITRD/wpa_supplicant.conf" 2>/dev/null || true
-		chmod 755 "$INITRD/init" "$INITRD/void-init" "$INITRD/bin/wifi-up" 2>/dev/null || true
+		chmod 755 "$INITRD/init" "$INITRD/void-init" "$INITRD/bin/wifi-up" \
+			"$INITRD/bin/wmt-init" 2>/dev/null || true
 	fi
 }
 

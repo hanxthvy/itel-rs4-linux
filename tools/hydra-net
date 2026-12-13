@@ -6,7 +6,7 @@
 set -u
 
 WLAN=${WLAN:-wlan0}
-CONF=/etc/wpa_supplicant.conf
+CONF=/etc/wpa_supplicant/wpa_supplicant.conf
 CTRL=/var/run/wpa_supplicant
 
 say() { printf '%s\n' "$*"; }
@@ -37,12 +37,13 @@ assoc() {
 	fi
 	pkill wpa_supplicant 2>/dev/null
 	mkdir -p "$CTRL"
-	wpa_supplicant -B -i "$WLAN" -c "$CONF" -Dnl80211,wext 2>/dev/null \
-		|| wpa_supplicant -B -i "$WLAN" -c "$CONF" -Dwext
+	# nl80211 only: gen4m registers a cfg80211 phy and wext never associates.
+	wpa_supplicant -B -i "$WLAN" -c "$CONF" -Dnl80211 2>/dev/null \
+		|| wpa_supplicant -B -i "$WLAN" -c "$CONF"
 	say "menunggu asosiasi..."
 	i=0
 	while [ $i -lt 20 ]; do
-		iwconfig "$WLAN" 2>/dev/null | grep -q "Access Point: [0-9A-F]" && break
+		iw dev "$WLAN" link 2>/dev/null | grep -q "^Connected" && break
 		sleep 1; i=$((i+1))
 	done
 	udhcpc -i "$WLAN" -q -n -t 5 2>/dev/null || say "dhcp gagal, coba manual"

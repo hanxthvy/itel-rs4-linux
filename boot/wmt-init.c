@@ -147,15 +147,22 @@ static int init_wifi(void)
 int main(int argc, char **argv)
 {
 	int do_wifi = 1;
+	int wifi_only = 0;
 	if (argc > 1 && strcmp(argv[1], "--no-wifi") == 0)
 		do_wifi = 0;
+	/* gen4m has to be loaded between power-on and enable: it probes the
+	 * CONNSYS registers, so it fails with BUS_SET_IRQ_FAIL if the chip is
+	 * still off, and the MCU faults if WiFi is enabled before its driver
+	 * owns the buffers. --wifi-only runs just the last stage. */
+	if (argc > 1 && strcmp(argv[1], "--wifi-only") == 0)
+		wifi_only = 1;
 
-	if (access("/dev/stpwmt", F_OK) != 0) {
+	if (!wifi_only && access("/dev/stpwmt", F_OK) != 0) {
 		if (init_wmt_detect() != 0)
 			return 1;
 	}
 
-	if (init_stpwmt() != 0)
+	if (!wifi_only && init_stpwmt() != 0)
 		return 1;
 
 	if (do_wifi && access("/dev/wmtWifi", F_OK) == 0) {

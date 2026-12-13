@@ -6,10 +6,14 @@
 # prints a wall of "Unknown symbol" into the console, which is what the boot log
 # used to be full of. Any failure stops the chain instead of cascading.
 #
-# The CCCI stub only exists because modem support is not ported; it is also why
-# power-on still fails (see README).
+# The CCCI stub only exists because modem support is not ported.
 D=${D:-/ko/connsys}
-MODS="wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi bt_drv_connac1x wlan_drv_gen4m_6789"
+# gen4m is deliberately NOT in this list. It is a full-MAC driver that probes
+# the CONNSYS register block on insmod, so it has to go in after power-on and
+# before the WiFi enable. Loading it here (or letting udev autoload it from the
+# 18000000.wifi platform device) fails with wlanProbe reason:3 =
+# BUS_SET_IRQ_FAIL because the chip is still off at that point.
+MODS="wmt_ccci_stub btif_drv connadp connfem wmt_drv wmt_chrdev_wifi bt_drv_connac1x"
 
 for m in $MODS; do
 	[ -e "$D/$m.ko" ] || continue
@@ -24,8 +28,21 @@ done
 # and /bin/wmt-init is the port of that sequence (hardware init, module probe,
 # chip config, power-on, NVRAM, enable). A bare write of "1" cannot work
 # because nothing has run the hardware-init and power-on ioctls first.
+#
+# Stages are split so gen4m can be loaded in between: --no-wifi stops after
+# power-on, --wifi-only does just the NVRAM load and the enable.
 if [ -x /bin/wmt-init ]; then
-	/bin/wmt-init
+	/bin/wmt-init --no-wifi
+	# Diag switch: exists so the stack can be brought up to power-on without
+	# gen4m and without the WiFi enable, which is the only way to test the
+	# shared WMT core / MCU / A-die over /dev/stpbt without the WiFi path
+	# disturbing the state. `touch /etc/wifi-skip` and reboot.
+	if [ -e /etc/wifi-skip ]; then
+		echo "wifi: /etc/wifi-skip present, stopping after power-on"
+		exit 0
+	fi
+	[ -e "$D/wlan_drv_gen4m_6789.ko" ] && insmod "$D/wlan_drv_gen4m_6789.ko"
+	/bin/wmt-init --wifi-only
 else
 	[ -e /dev/wmtWifi ] && echo 1 > /dev/wmtWifi 2>/dev/null
 fi
@@ -40,20 +57,21 @@ while [ $i -lt 5 ]; do
 done
 
 if ! ip link show wlan0 >/dev/null 2>&1; then
-	echo "wifi: wlan0 tidak muncul (power-on ditolak, lihat README)"
+	echo "wifi: wlan0 tidak muncul (lihat README)"
 	exit 1
 fi
 
 ip link set wlan0 up
 
-# gen4m is a full-MAC driver without cfg80211, so wpa_supplicant must use wext
+# gen4m registers a cfg80211 phy here, so nl80211 is the driver that actually
+# associates; wext sits at "Not connected" forever after scanning fine.
 if [ -x /usr/sbin/wpa_supplicant ] && [ -f /etc/wpa_supplicant/wpa_supplicant.conf ]; then
-	pgrep -f "wpa_supplicant.*wlan0" >/dev/null 2>&1 ||
-		wpa_supplicant -B -Dwext -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf
+	pkill wpa_supplicant 2>/dev/null
+	wpa_supplicant -B -Dnl80211 -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf
 
 	i=0
 	while [ $i -lt 20 ]; do
-		iwconfig wlan0 2>/dev/null | grep -q "ESSID:\"kasir\"" && break
+		iw dev wlan0 link 2>/dev/null | grep -q "^Connected" && break
 		sleep 1
 		i=$((i + 1))
 	done

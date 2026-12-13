@@ -10,7 +10,8 @@ index e197281..64654d2 100644
 +
  				osal_memcpy_toio(patchAddr, pPatchBuf, patchSize);
 +				osal_memcpy_fromio(&chk, patchAddr, 4);
-+				osal_memcpy_fromio(&exp, pPatchBuf, 4);
++				/* pPatchBuf is ordinary RAM, not an I/O mapping */
++				memcpy(&exp, pPatchBuf, 4);
 +				WMT_INFO_FUNC("EMI verify %s: wrote 0x%08x read 0x%08x\n",
 +						gFullPatchName, exp, chk);
  				iounmap(patchAddr);
@@ -154,26 +155,34 @@ index 928566e..9dee2e9 100644
  #if CONSYS_PMIC_CTRL_ENABLE
  	reg_VCN18 = regulator_get(&pdev->dev, "vcn18");
 -	if (IS_ERR_OR_NULL(reg_VCN18)) {
-+	if (!reg_VCN18)
++	if (IS_ERR_OR_NULL(reg_VCN18)) {
  		WMT_PLAT_PR_INFO("Regulator_get VCN_1V8 fail\n");
++		reg_VCN18 = NULL;
++	}
 -		reg_VCN18 = NULL;
 -	}
  	reg_VCN28 = regulator_get(&pdev->dev, "vcn28");
 -	if (IS_ERR_OR_NULL(reg_VCN28)) {
-+	if (!reg_VCN28)
++	if (IS_ERR_OR_NULL(reg_VCN28)) {
  		WMT_PLAT_PR_INFO("Regulator_get VCN_2V8 fail\n");
++		reg_VCN28 = NULL;
++	}
 -		reg_VCN28 = NULL;
 -	}
  	reg_VCN33_BT = regulator_get(&pdev->dev, "vcn33_bt");
 -	if (IS_ERR_OR_NULL(reg_VCN33_BT)) {
-+	if (!reg_VCN33_BT)
++	if (IS_ERR_OR_NULL(reg_VCN33_BT)) {
  		WMT_PLAT_PR_INFO("Regulator_get VCN33_BT fail\n");
++		reg_VCN33_BT = NULL;
++	}
 -		reg_VCN33_BT = NULL;
 -	}
  	reg_VCN33_WIFI = regulator_get(&pdev->dev, "vcn33_wifi");
 -	if (IS_ERR_OR_NULL(reg_VCN33_WIFI)) {
-+	if (!reg_VCN33_WIFI)
++	if (IS_ERR_OR_NULL(reg_VCN33_WIFI)) {
  		WMT_PLAT_PR_INFO("Regulator_get VCN33_WIFI fail\n");
++		reg_VCN33_WIFI = NULL;
++	}
 -		reg_VCN33_WIFI = NULL;
 -	}
  #endif

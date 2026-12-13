@@ -83,3 +83,37 @@ and what does the coredump say. Not investigated.
 - The `0x7e000000` value appears in `topckgen` remap reads
   (`0x10001380 = 0x7e00`) because the driver programs the remap *from* the DT
   value; it agreeing with the DT proves nothing about the address being right.
+
+## Resolved: the two things that were left
+
+Both were load-order, not silicon.
+
+`wlan_drv_gen4m_6789` probes the CONNSYS register block on insmod, so it has to be
+loaded after power-on. udev was autoloading it from the `18000000.wifi` platform
+device at 5 s, before power-on, and that failed probe left the HAL broken: the
+next `wlanAdapterStart` reported `Fail reason: 5` = `RAM_CODE_DOWNLOAD_FAIL`, and
+the WiFi enable then ended in `WMT turn on WIFI fail!`. Blacklisting it and
+loading it in `boot/wifi-up` between `wmt-init --no-wifi` and
+`wmt-init --wifi-only` gives a clean probe and a working enable.
+
+`wpa_supplicant` must run with `-Dnl80211`. With `-Dwext` the scan works, the AP
+is visible, and it never associates.
+
+Also confirmed and worth not re-investigating:
+
+- `consys_set_mcif_emi_mpu_protection()` in `mt6789.c` is a stub — the real call
+  is commented out — so the `Setup region 23 ... SEC_R_NSEC_R` line is a log
+  statement, not a cause.
+- `wifi@bf000000` is correct: `expdb` mblock R[33] is
+  `shared-dma-pool_wifi-reserve-memory_dma, 0xbf000000, 0x600000`.
+- The old `0x7e000000` window sat inside `tee-secmem` (R[17], 0x7de00000
+  +0x800000), which is why writes there vanished.
+- The `<EXCEPTION> ... eva=0x21FE2` dump appears *after* `wmt_ctrl_trg_assert`,
+  i.e. it is the host forcing an assert on an already-failed enable, not a crash
+  that causes the failure.
+- BT works over `/dev/stpbt` the whole time (`HCI_Reset` -> `04 0e 04 01 03 0c 00`),
+  so WMT core / MCU / ROM patch / A-die / DCXO were never the problem.
+
+Result: `wlanProbe: probe success, feature set: 0x8488141a`,
+`Enabled Wi-Fi (/dev/wmtWifi '1'): 1`, wlan0 up with its real MAC, associated to
+the AP, DHCP lease obtained, `ping 1.1.1.1` replies.

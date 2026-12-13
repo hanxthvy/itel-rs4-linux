@@ -239,12 +239,24 @@ outside the window and being dropped, which is why the patches read back zero an
 the MCU never reached idle. With `emi-addr = <0x7d000000>` all three images read
 back what was written, `HW version id 0x6789` is reported, and `SW Rst` succeeds.
 
-Two separate things remain, both documented in `notes/wifi-emi-mpu.md`:
-`wlan_drv_gen4m_6789` is autoloaded by udev at 5 s and fails `wlanProbe` with
-`reason:3` (`BUS_SET_IRQ_FAIL`) because CONNSYS is not powered yet — reloading it
-after power-on probes cleanly — and `echo 1 > /dev/wmtWifi` then trips a firmware
-exception (`<EXCEPTION>, id=0x8 IDLE ... eva=0x21FE2`) right after CONNSYS sets
-EMI MPU region 23 to `SEC_R_NSEC_R`. Neither is the DT any more.
+Two more things had to be true, and both are cheap once seen:
+
+- `wlan_drv_gen4m_6789` must be loaded **after** CONNSYS power-on and **before**
+  the WiFi enable. It probes the CONNSYS registers on insmod, so udev autoloading
+  it from the `18000000.wifi` platform device fails with `wlanProbe reason:3`
+  (`BUS_SET_IRQ_FAIL`) because the chip is still off, and a probe that fails
+  leaves the HAL in a state where the next `wlanAdapterStart` dies at
+  `RAM_CODE_DOWNLOAD_FAIL`. `boot/etc/modprobe.d/blacklist-connsys.conf` keeps
+  udev out of it; `/bin/wmt-init --no-wifi` then powers the chip, `gen4m` goes
+  in, and `/bin/wmt-init --wifi-only` does NVRAM + enable.
+- Association needs `wpa_supplicant -Dnl80211`. wext scans happily and then sits
+  at "Not connected" forever.
+
+With both, the chip reports `wlanProbe: probe success, feature set: 0x8488141a`,
+`Enabled Wi-Fi (/dev/wmtWifi '1'): 1`, `wlan0` comes up with its real MAC, joins
+the AP and gets a DHCP lease. `boot/stpbt-test.c` sends a single HCI_Reset over
+`/dev/stpbt` and is what proved the shared WMT core, MCU, A-die and DCXO were
+fine all along — the fault was only ever in the WiFi path.
 
 ## Persistent root, and where it lives
 
