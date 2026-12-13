@@ -82,10 +82,13 @@ verify equal for all three patch payloads, BTIF register dump sane
    flaky calibration step would not be on the critical path at all. This is the
    line I would chase first, because it makes the boot deterministic instead of
    lucky.
-3. **STP/MCU handshake after patching**: whether the MCU needs an extra `sw_rst`
-   + re-patch cycle before calibration on this silicon, and whether
-   `wmt_core_init_script_retry`'s retry budget (`exp:6`) is being hit because
-   the FIFO is empty rather than slow.
+3. **STP/MCU handshake after patching** — *tested and rejected*: retrying the
+   calibration frame 5x with a 50 ms gap changes nothing, because the MCU has
+   already printed `go into idle loop pass, count=[14]` and stops executing
+   commands. The frame is written; nothing answers. So the question is not
+   timing, it is why the MCU parks in the idle loop on the failing boot. Compare
+   the `mtk_wcn_soc_patch_dwn()` / `init_table_3` path between a good and a bad
+   boot.
 4. Whether the stock bootloader leaves CONNSYS in a state the driver expects
    (some MT6789 trees need the `consys` power domain to be reset by the
    bootloader's `lk` — note `lk` is intentionally untouched here).
