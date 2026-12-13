@@ -8,6 +8,11 @@
 #
 # The CCCI stub only exists because modem support is not ported.
 D=${D:-/ko/connsys}
+
+# Keep the panel readable: the WiFi/BT drivers log every frame at KERN_INFO and
+# bury the boot banner. dmesg still records everything, only the console gets
+# quieter (0-3 shown).
+echo 4 > /proc/sys/kernel/printk 2>/dev/null
 # gen4m is deliberately NOT in this list. It is a full-MAC driver that probes
 # the CONNSYS register block on insmod, so it has to go in after power-on and
 # before the WiFi enable. Loading it here (or letting udev autoload it from the
