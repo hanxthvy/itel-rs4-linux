@@ -217,6 +217,15 @@ wmt_launcher. `boot/wmt-init.c` (ported, built static into
 init and module probe, `/dev/stpwmt` for the chip config and the power-on, then
 `/dev/wmtWifi` for the NVRAM blob and the final enable.
 
+Where the modules live matters as much as the order: they belong on the rootfs
+(`/ko/connsys`), never inside the initramfs. `void-init` starts `/bin/wifi-up` in
+the background, so a `wmt_drv.ko` packed into the image without
+`btif_drv`/`connadp`/`connfem` beside it wedges the CONNSYS probe before the
+console is up, and `panic=10` on the cmdline turns that into an endless reset at
+the vendor splash — indistinguishable from a dead boot image, on a bootloader
+that is perfectly fine. `tools/build-s666ln.sh` refuses to build if
+`rootfs/initramfs/ko/connsys` is not empty.
+
 With that, the bring-up gets much further than before: the A-die answers
 (`0x6631`), the ROM patch downloads (`soc2_2_ram_mcu_1d_1_hdr.bin`), and the
 CONNSYS MCU is visibly running (its PC moves in `consys_poll_cpupcr_dump`). It

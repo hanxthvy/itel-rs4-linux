@@ -105,11 +105,16 @@ boot)
 	cp drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko "$INITRD/ko/panel.ko"
 	cp drivers/input/touchscreen/ft8057s-spi.ko "$INITRD/ko/touch.ko"
 	cp drivers/spi/spi-mt65xx.ko "$INITRD/ko/spi-mt65xx.ko"
-	# the CONNSYS core is the one module with hand patches (EMI MPU, clock
-	# buffer); keep the built copy in the image so it is not shadowed by an
-	# older one on the rootfs
-	mkdir -p "$INITRD/ko/connsys"
-	cp drivers/mediatek/connectivity/common/wmt_drv.ko "$INITRD/ko/connsys/wmt_drv.ko"
+	# CONNSYS modules do NOT belong in the initramfs. /bin/wifi-up insmods
+	# them during boot, and a wmt_drv without btif_drv/connadp/connfem next
+	# to it wedges the CONNSYS probe; with panic=10 on the cmdline that is a
+	# reset loop with no console at all, which reads exactly like a dead image.
+	# They are shipped on the rootfs (/ko/connsys) and loaded once the shell
+	# is up. See docs/kernel.md, "What must not go into the initramfs".
+	if [ -d "$INITRD/ko/connsys" ] && [ -n "$(ls -A "$INITRD/ko/connsys" 2>/dev/null)" ]; then
+		echo "refusing to build: $INITRD/ko/connsys is not empty" >&2
+		exit 1
+	fi
 	rm -f arch/arm64/kernel/head.o vmlinux arch/arm64/boot/Image arch/arm64/boot/Image.gz
 	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz
 
