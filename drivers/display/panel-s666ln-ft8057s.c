@@ -380,8 +380,9 @@ static void lcm_panel_init(struct hodafone_lcm *ctx)
 	lcm_dcs_write_seq_static(ctx, 0x51, 0x0F, 0xFF);
 	lcm_dcs_write_seq_static(ctx, 0x53, 0x2C);
 	lcm_dcs_write_seq_static(ctx, 0x55, 0x00);
-	lcm_dcs_write_seq_static(ctx, 0x11);
-	lcm_dcs_write_seq_static(ctx, 0x29);
+	/* 0x11 (sleep out) and 0x29 (display on) belong in lcm_prepare(), which
+	 * spaces them out; sending them here as well left the panel unable to
+	 * come back after unprepare. */
 	lcm_dcs_write_seq_static(ctx, 0x35, 0x00);
 
 }
