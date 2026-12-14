@@ -5,8 +5,7 @@
  * No suspend: s2idle hangs on this board, and fb0/blank tears the DSI link
  * down for good.
  *
- * Toggle on release, because both the press and the release edge are wakeup
- * sources and toggling on press made a single tap fire twice.
+ * Toggle on the release edge only, so one click is one toggle.
  */
 #include <dirent.h>
 #include <fcntl.h>
@@ -105,7 +104,7 @@ int main(int argc, char **argv)
 {
 	const char *dev = argc > 1 ? argv[1] : "/dev/input/event0";
 	struct input_event ev;
-	int fd, guard = 0;
+	int fd;
 
 	if (find_backlight() < 0) {
 		fprintf(stderr, "pwrkeyd: no backlight under %s\n", BL_DIR);
@@ -125,15 +124,9 @@ int main(int argc, char **argv)
 	while (read(fd, &ev, sizeof ev) == sizeof ev) {
 		if (ev.type != EV_KEY || ev.code != KEY_POWER)
 			continue;
-		if (guard) {
-			if (ev.value == 0)
-				guard = 0;
-			continue;
-		}
-		if (ev.value == 0) {
+		/* one toggle per click: act on the release edge only */
+		if (ev.value == 0)
 			toggle();
-			guard = 1;
-		}
 	}
 	return 0;
 }
