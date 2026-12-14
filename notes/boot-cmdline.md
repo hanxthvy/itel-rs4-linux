@@ -23,6 +23,11 @@ hanya sepanjang ukuran image:
 head -c 19292160 /dev/disk/by-partlabel/boot_a | md5sum
 ```
 
-Per 14 Des 2026: `boot_a` = `06b25bf948158c9f775388e05a743e38` (sama dengan
-`/root/s666ln-work/boot-s666ln.img`), sedangkan `boot_b` masih image lama
-(`c3ff38b9fa20a05cac767ecf33e1eda2`) — jangan biarkan slot pindah ke `b`.
+Per 14 Des 2026: `boot_a` dan `boot_b` sudah disamakan (dd dari `boot_a`), dan
+`logo_a`/`logo_b` juga disamakan. Cek cepat:
+
+```
+head -c 19292160 /dev/disk/by-partlabel/boot_a | md5sum
+head -c 19292160 /dev/disk/by-partlabel/boot_b | md5sum   # harus sama
+md5sum /dev/disk/by-partlabel/logo_a /dev/disk/by-partlabel/logo_b  # harus sama
+```
