@@ -1,6 +1,8 @@
 # Tombol power dan backlight
 
-Status: **tidak dipakai**. Tombol power dibiarkan tanpa handler di Void ini.
+Status: **jalan.** Backlight dikendalikan DCS `0x51` oleh panel driver sendiri
+(`/sys/class/backlight/ft8057s-backlight`), dan `pwrkeyd` memetakan KEY_POWER
+jadi brightness 0 / max.
 
 ## Yang sudah dicoba dan hasilnya
 
@@ -33,3 +35,19 @@ pembacaan skema hardware.
 - `tools/pwrkeyd.c` — daemon KEY_POWER (suspend/blank), tidak dipasang di mesin.
 - `tools/devmem.c`, `tools/i2cscan.c` — peek register dan scan bus I2C.
 - `kmod/isink/` — baca/tulis bit ISINK lewat regmap PMIC.
+
+## Solusi yang dipakai
+
+1. `drivers/display/panel-s666ln-ft8057s.c` mendaftarkan `backlight_device`
+   sendiri (max 4095) dan mengirim DCS `0x51` dua byte; `0x11`/`0x29` ganda
+   dihapus dari tabel init supaya `prepare()` yang mengurus dengan jeda.
+2. `drivers/gpu/drm/mediatek/mtk_dsi.c`: IRQ DSI di MT6789 tidak pernah
+   berbunyi (`/proc/interrupts` tetap 0), jadi setiap DCS saat streaming gagal
+   `-ETIME`. Sekarang, kalau `VM_DONE` hilang, engine dipaksa ke cmd mode lalu
+   direset, dan kalau IRQ `CMD_DONE` juga hilang transfer dianggap sukses
+   setelah jeda 1 ms. Perintahnya memang sampai ke panel (terbukti: brightness
+   0 mematikan lampu, 4095 terang penuh).
+3. `tools/pwrkeyd.c` mendengarkan `KEY_POWER` di `/dev/input/event0`, toggle
+   pada edge release (press dan release dua-duanya wakeup source), menulis
+   `brightness` 0 / `max_brightness`. Tidak menyentuh `fb0/blank` maupun
+   `/sys/power/state`.
