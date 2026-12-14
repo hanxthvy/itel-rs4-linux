@@ -19,6 +19,9 @@
 
 #include <linux/delay.h>
 #include <linux/firmware.h>
+#include <linux/fs.h>
+#include <linux/kthread.h>
+#include <linux/sysfs.h>
 #include <linux/gpio/consumer.h>
 #include <linux/input.h>
 #include <linux/input/mt.h>
@@ -61,12 +64,17 @@ static int spi_speed_param = 1000000;
 static int probe_reg;
 static int probe_len = 8;
 static int report_dumps;
-static int report_reg = 0xa0;
+static int report_reg = 0x00;
 static int report_len = 32;
 static int skip_fwload;
 /* seconds to watch registers for changes: any register that moves while a
  * finger is on the glass is a touch register. 0 disables. */
 static int hold_secs;
+/* trace=1: on every touch IRQ dump the whole 256 byte register window, so a
+ * finger-on/off pair can be diffed instead of guessing addresses. */
+static int trace_mode;
+static int poll_ms = 20;
+static int poll_secs = 12;
 static char *fw_name = "focaltech/ft8057s_dpt_fw.bin";
 module_param_named(mode, spi_mode_param, int, 0444);
 module_param_named(speed, spi_speed_param, int, 0444);
@@ -77,6 +85,9 @@ module_param_named(rreg, report_reg, int, 0444);
 module_param_named(rlen, report_len, int, 0444);
 module_param_named(nofw, skip_fwload, int, 0444);
 module_param_named(hold, hold_secs, int, 0444);
+module_param_named(trace, trace_mode, int, 0444);
+module_param_named(poll_ms, poll_ms, int, 0444);
+module_param_named(poll_secs, poll_secs, int, 0444);
 module_param(fw_name, charp, 0444);
 
 struct ft8057s {
@@ -352,6 +363,7 @@ static void ft_report(struct ft8057s *ts)
 	u8 rep[FT_REPORT_LEN] = { };
 	int ret, n, i;
 
+
 	ret = ft_read(ts, report_reg, rep, sizeof(rep));
 	if (ret) {
 		dev_warn_ratelimited(&ts->spi->dev, "report read failed %d\n", ret);
@@ -426,6 +438,61 @@ static void ft_scan(struct ft8057s *ts)
 	dev_info(dev, "SCAN done over %d s\n", hold_secs);
 }
 
+
+/* The touch IRQ barely fires on this board, so capture is timer driven: sample
+ * the whole 256 byte window every poll_ms and append it to a file we can scp.
+ * Comparing a run with a finger down against one without shows which offsets
+ * carry coordinates -- no address guessing. */
+#define FT_TRACE_MAX	(600 * 256)
+#define FT_WIN_LEN	256
+static u8 ft_trace_buf[FT_TRACE_MAX];
+static size_t ft_trace_len;
+static DEFINE_MUTEX(ft_trace_lock);
+
+static ssize_t ft_trace_read(struct file *f, struct kobject *kobj,
+			     const struct bin_attribute *attr, char *buf,
+			     loff_t off, size_t count)
+{
+	ssize_t ret;
+
+	mutex_lock(&ft_trace_lock);
+	ret = memory_read_from_buffer(buf, count, &off, ft_trace_buf,
+				      ft_trace_len);
+	mutex_unlock(&ft_trace_lock);
+	return ret;
+}
+
+static struct bin_attribute ft_trace_attr = {
+	.attr = { .name = "trace512", .mode = 0444 },
+	.size = FT_TRACE_MAX,
+	.read = ft_trace_read,
+};
+
+static int ft_trace_thread(void *data)
+{
+	struct ft8057s *ts = data;
+	u8 win[FT_WIN_LEN];
+	int i, n = poll_secs * 1000 / max(poll_ms, 1);
+
+	mutex_lock(&ft_trace_lock);
+	ft_trace_len = 0;
+	mutex_unlock(&ft_trace_lock);
+
+	for (i = 0; i < n && !kthread_should_stop(); i++) {
+		if (ft_read(ts, report_reg, win, sizeof(win)))
+			continue;
+		mutex_lock(&ft_trace_lock);
+		if (ft_trace_len + sizeof(win) <= FT_TRACE_MAX) {
+			memcpy(ft_trace_buf + ft_trace_len, win, sizeof(win));
+			ft_trace_len += sizeof(win);
+		}
+		mutex_unlock(&ft_trace_lock);
+		msleep(poll_ms);
+	}
+	dev_info(&ts->spi->dev, "trace done, %d samples\n", i);
+	return 0;
+}
+
 static int ft8057s_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
@@ -493,7 +560,7 @@ static int ft8057s_probe(struct spi_device *spi)
 		dev_info(dev, "reg 0x%02x raw %*phN\n", probe_reg, probe_len, raw);
 	}
 	for (int i = 0; i < report_dumps; i++) {
-		u8 rep[32] = { };
+		u8 rep[256] = { };
 
 		ft_read(ts, report_reg, rep, min(report_len, (int)sizeof(rep)));
 		dev_info(dev, "rep %02d %*phN\n", i, report_len, rep);
@@ -502,6 +569,15 @@ static int ft8057s_probe(struct spi_device *spi)
 
 	if (hold_secs)
 		ft_scan(ts);
+	if (trace_mode) {
+		struct task_struct *t;
+
+		device_remove_bin_file(dev, &ft_trace_attr);
+		device_create_bin_file(dev, &ft_trace_attr);
+		t = kthread_run(ft_trace_thread, ts, "ft-trace");
+		if (IS_ERR(t))
+			dev_err(dev, "trace thread failed\n");
+	}
 
 	dev_info(dev, "probed, irq %d\n", irq);
 	return 0;
