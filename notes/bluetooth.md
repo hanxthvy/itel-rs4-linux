@@ -49,6 +49,12 @@ Pilih salah satu:
    reboot, jadi urutannya harus benar (butuh `pwr_on` dulu, bukan paldo
    sendirian).
 
+## Jangan dimuat saat boot
+
+`insmod btmtkbtif_unify` dari `/bin/wifi-up` membuat mesin reboot sendiri
+(panic=10) kira-kira semenit setelah boot. Karena itu modul BT tidak dimuat
+otomatis; pakai `touch /etc/wifi-bt` kalau memang sedang didebug.
+
 ## Cara uji cepat
 
 ```sh

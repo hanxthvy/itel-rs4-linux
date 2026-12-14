@@ -69,10 +69,17 @@ if [ -x /bin/wmt-init ]; then
 	# The vendored conninfra.ko cannot run next to wmt_drv (both want the consys
 	# node), so the shim forwards power requests to wmt and lets BT register
 	# its HCI device.
-	[ -e "$D/conninfra_shim.ko" ] && insmod "$D/conninfra_shim.ko"
+	# BT stays off by default: loading btmtkbtif_unify here kills the boot
+	# (CONN_INFRA for BT is not powered yet, see notes/bluetooth.md).
+	# touch /etc/wifi-bt to opt in while debugging.
+	if [ -e /etc/wifi-bt ]; then
+		[ -e "$D/conninfra_shim.ko" ] && insmod "$D/conninfra_shim.ko"
+	fi
 	# btmtkbtif_unify is the piece that actually registers hci0. Without it the
 	# STP-BT transport sits open and Bluetooth looks "loaded but dead".
-	[ -e "$D/btmtkbtif_unify.ko" ] && insmod "$D/btmtkbtif_unify.ko"
+	if [ -e /etc/wifi-bt ]; then
+		[ -e "$D/btmtkbtif_unify.ko" ] && insmod "$D/btmtkbtif_unify.ko"
+	fi
 	[ -e "$D/wlan_drv_gen4m_6789.ko" ] && insmod "$D/wlan_drv_gen4m_6789.ko"
 	/bin/wmt-init --wifi-only
 else

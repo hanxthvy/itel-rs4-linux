@@ -21,6 +21,10 @@ TARBALL=${TARBALL:-/root/s666ln-work/src/linux-7.3.3.tar.xz}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 CROSS=${CROSS:-aarch64-linux-gnu-}
 JOBS=${JOBS:-$(nproc)}
+# In-tree builds append "+" to the vermagic whenever the tree is dirty, which
+# makes every out-of-tree module unloadable. Pin the release the same way the
+# module builds do.
+KR=${KR:-7.3.3-void}
 TARGET=${1:-dtbs}
 DTB=arch/arm64/boot/dts/mediatek/mt6789-itel-s666ln.dtb
 OUT=${OUT:-/root/s666ln-work}
@@ -94,17 +98,17 @@ dtbs)
 	;;
 image)
 	sync_board
-	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz modules
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" KERNELRELEASE="$KR" -j"$JOBS" Image.gz modules
 	ls -l arch/arm64/boot/Image.gz
 	;;
 boot)
 	sync_board
 	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" mediatek/mt6789-itel-s666ln.dtb
-	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" KERNELRELEASE="$KR" -j"$JOBS" Image.gz
 	for m in drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko \
 	         drivers/input/touchscreen/ft8057s-spi.ko \
 	         drivers/spi/spi-mt65xx.ko; do
-		make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" "$m"
+		make ARCH=arm64 CROSS_COMPILE="$CROSS" KERNELRELEASE="$KR" -j"$JOBS" "$m"
 	done
 	# modules must land in the initramfs BEFORE the kernel is linked, or the
 	# packed pair is stale in exactly the way that wastes an hour
@@ -122,7 +126,7 @@ boot)
 		exit 1
 	fi
 	rm -f arch/arm64/kernel/head.o vmlinux arch/arm64/boot/Image arch/arm64/boot/Image.gz
-	make ARCH=arm64 CROSS_COMPILE="$CROSS" -j"$JOBS" Image.gz
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" KERNELRELEASE="$KR" -j"$JOBS" Image.gz
 
 	mkbootimg --header_version 4 --pagesize 4096 \
 		--kernel arch/arm64/boot/Image.gz \
