@@ -71,7 +71,7 @@ static int report_len = 32;
 static int wreg = -1;
 static int wval;
 static int skip_fwload;
-static int use_crc;
+static int use_crc = 1;
 static int dbg_reads;
 static int dbg_rep;
 static int dbg_rep;
@@ -198,7 +198,7 @@ static int ft_read(struct ft8057s *ts, u8 reg, void *out, size_t len)
 	 * len bytes without that tail makes everything after the first transfer
 	 * look shifted -- which is exactly how this took so long to decode. */
 	struct spi_transfer xfer = { .tx_buf = ts->tx, .rx_buf = ts->buf };
-	size_t xlen = FT_RX_OFF + len + 2;
+	size_t xlen = FT_RX_OFF + len + (use_crc ? 2 : 0);
 	int ret, i;
 
 	if (xlen > sizeof(ts->tx))
@@ -210,7 +210,7 @@ static int ft_read(struct ft8057s *ts, u8 reg, void *out, size_t len)
 		memset(ts->tx, 0, xlen);
 		memset(ts->buf, 0, xlen);
 		ts->tx[0] = reg;
-		ts->tx[1] = FT_CTRL_READ;
+		ts->tx[1] = FT_CTRL_READ & ~(use_crc ? 0 : BIT(5));
 		ts->tx[2] = (len >> 8) & 0xff;
 		ts->tx[3] = len & 0xff;
 		xfer.len = xlen;
@@ -223,6 +223,10 @@ static int ft_read(struct ft8057s *ts, u8 reg, void *out, size_t len)
 		if (ts->buf[3] & 0xa0) {
 			ret = -EIO;
 			continue;
+		}
+		if (!use_crc) {
+			memcpy(out, ts->buf + FT_RX_OFF, len);
+			return 0;
 		}
 		want = ft_crc_ccitt(ts->buf + FT_RX_OFF, len);
 		got = (ts->buf[FT_RX_OFF + len + 1] << 8) |
