@@ -130,7 +130,7 @@ boot)
 
 	mkbootimg --header_version 4 --pagesize 4096 \
 		--kernel arch/arm64/boot/Image.gz \
-		--cmdline "console=tty0 quiet loglevel=4 rdinit=/init panic=10 clk_ignore_unused pd_ignore_unused arm64.nomte ramoops.mem_address=0x48090000 ramoops.mem_size=0xcf000 ramoops.record_size=0x10000 ramoops.console_size=0x40000 vt.global_cursor_default=0" \
+		--cmdline "console=tty0 quiet loglevel=2 rdinit=/init panic=10 clk_ignore_unused pd_ignore_unused arm64.nomte ramoops.mem_address=0x48090000 ramoops.mem_size=0xcf000 ramoops.record_size=0x10000 ramoops.console_size=0x40000 vt.global_cursor_default=0" \
 		--os_version 16.0.0 --os_patch_level 2026-11 \
 		-o "$OUT/boot-s666ln.img"
 	ls -l "$OUT/boot-s666ln.img"
