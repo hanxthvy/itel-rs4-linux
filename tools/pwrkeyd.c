@@ -18,7 +18,6 @@
 #define BL_DIR "/sys/class/backlight"
 
 static char brightness_path[256];
-static char bl_power_path[256];
 static int max_brightness = 4095;
 
 static int find_backlight(void)
@@ -36,8 +35,6 @@ static int find_backlight(void)
 			continue;
 		snprintf(brightness_path, sizeof(brightness_path),
 			 "%s/%s/brightness", BL_DIR, de->d_name);
-		snprintf(bl_power_path, sizeof(bl_power_path),
-			 "%s/%s/bl_power", BL_DIR, de->d_name);
 		closedir(d);
 
 		snprintf(p, sizeof(p), "%s/%s/max_brightness", BL_DIR, de->d_name);
@@ -83,16 +80,15 @@ static void toggle(void)
 	static int off;
 	int cur;
 
+	/* brightness alone is enough: the DDIC drives the LED string, so
+	 * bl_power would just add a second DCS round trip. */
 	if (!off) {
 		cur = read_int(brightness_path, 0);
 		if (cur > 0)
 			write_int(brightness_path, 0);
-		else
-			write_int(bl_power_path, 4);	/* power the string down */
 		off = 1;
 		printf("power: screen off\n");
 	} else {
-		write_int(bl_power_path, 0);
 		write_int(brightness_path, max_brightness);
 		off = 0;
 		printf("power: screen on (%d)\n", max_brightness);
