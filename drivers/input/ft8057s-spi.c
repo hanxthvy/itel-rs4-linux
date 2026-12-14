@@ -36,7 +36,9 @@
 #define FT_RX_OFF		(FT_HDR_LEN + FT_DUMMY_LEN)
 #define FT_CTRL_READ		0xa0
 #define FT_MAX_TOUCH		5
-#define FT_REPORT_LEN		(2 + FT_MAX_TOUCH * 6)
+#define FT_MAX_ID		0x0a
+/* the fw reports up to 10 points: 2 header bytes then 6 per point */
+#define FT_REPORT_LEN		(2 + 10 * 6)
 #define FT_REG_REPORT		0xa0
 #define FT_REG_CHIP_ID		0xa3
 
@@ -64,9 +66,16 @@ static int spi_speed_param = 1000000;
 static int probe_reg;
 static int probe_len = 8;
 static int report_dumps;
-static int report_reg = 0x00;
+static int report_reg = 0x01;
 static int report_len = 32;
+static int wreg = -1;
+static int wval;
 static int skip_fwload;
+static int use_crc;
+static int dbg_reads;
+static int dbg_rep;
+static int dbg_rep;
+module_param_named(crc, use_crc, int, 0444);
 /* seconds to watch registers for changes: any register that moves while a
  * finger is on the glass is a touch register. 0 disables. */
 static int hold_secs;
@@ -75,6 +84,7 @@ static int hold_secs;
 static int trace_mode;
 static int poll_ms = 20;
 static int poll_secs = 12;
+static int poll_touch;
 static char *fw_name = "focaltech/ft8057s_dpt_fw.bin";
 module_param_named(mode, spi_mode_param, int, 0444);
 module_param_named(speed, spi_speed_param, int, 0444);
@@ -87,6 +97,11 @@ module_param_named(nofw, skip_fwload, int, 0444);
 module_param_named(hold, hold_secs, int, 0444);
 module_param_named(trace, trace_mode, int, 0444);
 module_param_named(poll_ms, poll_ms, int, 0444);
+module_param_named(dbg, dbg_rep, int, 0444);
+module_param_named(wreg, wreg, int, 0444);
+module_param_named(wval, wval, int, 0444);
+module_param_named(dbgcrc, dbg_reads, int, 0444);
+module_param_named(poll, poll_touch, int, 0444);
 module_param_named(poll_secs, poll_secs, int, 0444);
 module_param(fw_name, charp, 0444);
 
@@ -94,11 +109,14 @@ struct ft8057s {
 	struct spi_device *spi;
 	struct input_dev *input;
 	struct gpio_desc *reset_gpio;
+	struct task_struct *poll_thread;
 	u8 tx[FT_HDR_LEN + FT_DUMMY_LEN + 64];
 	u8 buf[FT_HDR_LEN + FT_DUMMY_LEN + 64];
 };
 
 /* one full-duplex transfer: header (+ dummy) (+ payload out) in, payload back */
+static DEFINE_MUTEX(ft_bus_lock);
+
 static int ft_xfer(struct ft8057s *ts, u8 reg, const void *data, size_t len,
 		   size_t rx_len, bool read)
 {
@@ -131,7 +149,9 @@ static int ft_xfer(struct ft8057s *ts, u8 reg, const void *data, size_t len,
 			memcpy(tx + FT_RX_OFF, data, len);
 		xfer.tx_buf = tx;
 		xfer.rx_buf = rx;
+			mutex_lock(&ft_bus_lock);
 		ret = spi_sync_transfer(ts->spi, &xfer, 1);
+		mutex_unlock(&ft_bus_lock);
 		if (!ret && rx_len)
 			memcpy((void *)data, rx + FT_RX_OFF, rx_len);
 		kfree(tx);
@@ -151,20 +171,94 @@ static int ft_xfer(struct ft8057s *ts, u8 reg, const void *data, size_t len,
 	if (data && len && !read)
 		memcpy(ts->tx + FT_RX_OFF, data, len);
 
+	mutex_lock(&ft_bus_lock);
 	ret = spi_sync_transfer(ts->spi, &xfer, 1);
+	mutex_unlock(&ft_bus_lock);
 	if (!ret && rx_len)
 		memcpy((void *)data, ts->buf + FT_RX_OFF, rx_len);
 	return ret;
 }
 
+static u16 ft_crc_ccitt(const u8 *data, size_t len);
+
+/* Boot ROM answers raw; only the application firmware appends the CRC. */
+static int ft_read_raw(struct ft8057s *ts, u8 reg, void *out, size_t len)
+{
+	int ret = ft_xfer(ts, reg, out, len, len, true);
+
+	if (!ret)
+		memcpy(out, ts->buf + FT_RX_OFF, len);
+	return ret;
+}
+
 static int ft_read(struct ft8057s *ts, u8 reg, void *out, size_t len)
 {
-	return ft_xfer(ts, reg, out, len, len, true);
+	/* Vendor framing, always with the data CRC on: the chip appends two
+	 * bytes after the payload when bit 5 of the control byte is set. Reading
+	 * len bytes without that tail makes everything after the first transfer
+	 * look shifted -- which is exactly how this took so long to decode. */
+	struct spi_transfer xfer = { .tx_buf = ts->tx, .rx_buf = ts->buf };
+	size_t xlen = FT_RX_OFF + len + 2;
+	int ret, i;
+
+	if (xlen > sizeof(ts->tx))
+		return -EINVAL;
+
+	for (i = 0; i < 3; i++) {
+		u16 got, want;
+
+		memset(ts->tx, 0, xlen);
+		memset(ts->buf, 0, xlen);
+		ts->tx[0] = reg;
+		ts->tx[1] = FT_CTRL_READ;
+		ts->tx[2] = (len >> 8) & 0xff;
+		ts->tx[3] = len & 0xff;
+		xfer.len = xlen;
+
+		mutex_lock(&ft_bus_lock);
+		ret = spi_sync_transfer(ts->spi, &xfer, 1);
+		mutex_unlock(&ft_bus_lock);
+		if (ret)
+			continue;
+		if (ts->buf[3] & 0xa0) {
+			ret = -EIO;
+			continue;
+		}
+		want = ft_crc_ccitt(ts->buf + FT_RX_OFF, len);
+		got = (ts->buf[FT_RX_OFF + len + 1] << 8) |
+		      ts->buf[FT_RX_OFF + len];
+		if (want != got) {
+			if (dbg_reads)
+				dev_info(&ts->spi->dev,
+					 "crc reg %02x got %04x want %04x st %02x\n",
+					 reg, got, want, ts->buf[3]);
+			ret = -EBADMSG;
+			continue;
+		}
+		memcpy(out, ts->buf + FT_RX_OFF, len);
+		return 0;
+	}
+	return ret;
 }
 
 static int ft_write(struct ft8057s *ts, u8 reg, const void *data, size_t len)
 {
 	return ft_xfer(ts, reg, data, len, 0, false);
+}
+
+/* CRC-CCITT (0x1021, init 0xffff) over the payload; the SPI framing carries
+ * it in the two bytes after the data. */
+static u16 ft_crc_ccitt(const u8 *data, size_t len)
+{
+	u16 crc = 0xffff;
+	int i;
+
+	while (len--) {
+		crc ^= *data++;
+		for (i = 0; i < 8; i++)
+			crc = (crc & 1) ? (crc >> 1) ^ 0x8408 : crc >> 1;
+	}
+	return crc;
 }
 
 static u16 ft_ecc(const u8 *data, u32 len)
@@ -196,7 +290,7 @@ static int ft_boot_enter(struct ft8057s *ts)
 		if (ft_write(ts, FT_BOOT_START, NULL, 0))
 			continue;
 		msleep(8);
-		if (ft_read(ts, FT_BOOT_READ_ID, id, sizeof(id)))
+		if (ft_read_raw(ts, FT_BOOT_READ_ID, id, sizeof(id)))
 			continue;
 		if (id[0] == 0x80 && id[1] == 0x57)
 			return 0;
@@ -256,7 +350,7 @@ static int ft_boot_check_ecc(struct ft8057s *ts, const u8 *data, u32 len)
 
 	usleep_range(2000, 3000);
 	for (i = 0; i < 100; i++) {
-		ret = ft_read(ts, FT_BOOT_ECC_FINISH, val, 1);
+		ret = ft_read_raw(ts, FT_BOOT_ECC_FINISH, val, 1);
 		if (ret)
 			return ret;
 		if (val[0] == FT_BOOT_ECC_OK)
@@ -266,7 +360,7 @@ static int ft_boot_check_ecc(struct ft8057s *ts, const u8 *data, u32 len)
 	if (i == 100)
 		return -ETIMEDOUT;
 
-	ret = ft_read(ts, FT_BOOT_ECC_READ, val, sizeof(val));
+	ret = ft_read_raw(ts, FT_BOOT_ECC_READ, val, sizeof(val));
 	if (ret)
 		return ret;
 	if (get_unaligned_be16(val) != ft_ecc(data, len)) {
@@ -361,34 +455,58 @@ static void ft_report(struct ft8057s *ts)
 {
 	struct input_dev *input = ts->input;
 	u8 rep[FT_REPORT_LEN] = { };
-	int ret, n, i;
+	int ret, n, i, slots = 0;
 
-
-	ret = ft_read(ts, report_reg, rep, sizeof(rep));
+	ret = ft_read(ts, report_reg, rep, min_t(int, report_len, sizeof(rep)));
 	if (ret) {
 		dev_warn_ratelimited(&ts->spi->dev, "report read failed %d\n", ret);
 		return;
 	}
 
-	dev_info(&ts->spi->dev, "rep %*phN\n", FT_REPORT_LEN, rep);
+	if (dbg_rep)
+		dev_info(&ts->spi->dev, "rep %*phN\n", FT_REPORT_LEN, rep);
+
+	/* firmware reloading itself answers 0xEF everywhere */
+	if (rep[1] == 0xef && rep[2] == 0xef && rep[3] == 0xef)
+		return;
+
+	/* point count lives in the low nibble of the second byte, points start
+	 * at offset 2: [flag|xh, xl, id|yh, yl, pressure, area] */
 	n = rep[1] & 0x0f;
 	if (n > FT_MAX_TOUCH)
 		n = FT_MAX_TOUCH;
 
-	for (i = 0; i < FT_MAX_TOUCH; i++) {
+	for (i = 0; i < n; i++) {
 		const u8 *t = rep + 2 + i * 6;
-		bool down = i < n && (t[0] >> 6);
+		u8 flag = t[0] >> 6;
+		bool down = flag == 0 || flag == 2;
 
-		input_mt_slot(input, i);
-		input_mt_report_slot_state(input, MT_TOOL_FINGER, down);
+		if ((t[2] >> 4) >= FT_MAX_ID)
+			break;
 		if (!down)
 			continue;
+
+		input_mt_slot(input, slots);
+		input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
 		input_report_abs(input, ABS_MT_POSITION_X,
 				 ((t[0] & 0x0f) << 8) | t[1]);
 		input_report_abs(input, ABS_MT_POSITION_Y,
 				 ((t[2] & 0x0f) << 8) | t[3]);
 		input_report_abs(input, ABS_MT_PRESSURE, t[4]);
+		slots++;
 	}
+
+	/* release the slots that the fw no longer reports */
+	for (i = slots; i < FT_MAX_TOUCH; i++) {
+		input_mt_slot(input, i);
+		input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
+	}
+
+	if (n)
+		input_report_key(input, BTN_TOUCH, 1);
+	else
+		input_report_key(input, BTN_TOUCH, 0);
+
 	input_mt_sync_frame(input);
 	input_sync(input);
 }
@@ -462,6 +580,12 @@ static ssize_t ft_trace_read(struct file *f, struct kobject *kobj,
 	return ret;
 }
 
+/* scan=1: walk every register (8 bytes each) and log [reg, data] rows, so a
+ * tap vs idle diff shows which register really carries the report -- the map
+ * turned out to be banked, not flat. */
+static int scan;
+module_param_named(scan, scan, int, 0444);
+
 static struct bin_attribute ft_trace_attr = {
 	.attr = { .name = "trace512", .mode = 0444 },
 	.size = FT_TRACE_MAX,
@@ -472,11 +596,34 @@ static int ft_trace_thread(void *data)
 {
 	struct ft8057s *ts = data;
 	u8 win[FT_WIN_LEN];
+	u8 row[9];
 	int i, n = poll_secs * 1000 / max(poll_ms, 1);
+	int r, passes = 0;
 
 	mutex_lock(&ft_trace_lock);
 	ft_trace_len = 0;
 	mutex_unlock(&ft_trace_lock);
+
+	if (scan) {
+		while (!kthread_should_stop()) {
+			for (r = 0; r < 256; r++) {
+				if (ft_read(ts, r, row + 1, 8))
+					continue;
+				row[0] = r;
+				mutex_lock(&ft_trace_lock);
+				if (ft_trace_len + sizeof(row) > FT_TRACE_MAX)
+					ft_trace_len = 0;
+				memcpy(ft_trace_buf + ft_trace_len, row,
+				       sizeof(row));
+				ft_trace_len += sizeof(row);
+				mutex_unlock(&ft_trace_lock);
+			}
+			passes++;
+			msleep(20);
+		}
+		dev_info(&ts->spi->dev, "trace done, %d scan passes\n", passes);
+		return 0;
+	}
 
 	for (i = 0; i < n && !kthread_should_stop(); i++) {
 		if (ft_read(ts, report_reg, win, sizeof(win)))
@@ -493,6 +640,17 @@ static int ft_trace_thread(void *data)
 	return 0;
 }
 
+static int ft_poll_thread(void *data)
+{
+	struct ft8057s *ts = data;
+
+	while (!kthread_should_stop()) {
+		ft_report(ts);
+		usleep_range(poll_ms * 1000, poll_ms * 1000 + 500);
+	}
+	return 0;
+}
+
 static int ft8057s_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
@@ -504,6 +662,7 @@ static int ft8057s_probe(struct spi_device *spi)
 	if (!ts)
 		return -ENOMEM;
 	ts->spi = spi;
+	spi_set_drvdata(spi, ts);
 
 	spi->mode = spi_mode_param;
 	spi->bits_per_word = 8;
@@ -532,6 +691,8 @@ static int ft8057s_probe(struct spi_device *spi)
 	ts->input = input;
 	input->name = "ft8057s-touch";
 	input->id.bustype = BUS_SPI;
+	/* protocol B: this declares ABS_MT_SLOT and ABS_MT_TRACKING_ID */
+	input_mt_init_slots(input, FT_MAX_TOUCH, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_X, 0, 5759, 0, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, 12895, 0, 0);
 	input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
@@ -552,6 +713,13 @@ static int ft8057s_probe(struct spi_device *spi)
 					"ft8057s", ts);
 	if (ret)
 		return dev_err_probe(dev, ret, "irq request failed\n");
+
+	if (wreg >= 0) {
+		u8 v = wval;
+
+		ret = ft_xfer(ts, wreg, &v, 1, 0, false);
+		dev_info(dev, "write reg 0x%02x = 0x%02x -> %d\n", wreg, v, ret);
+	}
 
 	if (probe_reg) {
 		u8 raw[32] = { };
@@ -579,8 +747,28 @@ static int ft8057s_probe(struct spi_device *spi)
 			dev_err(dev, "trace thread failed\n");
 	}
 
-	dev_info(dev, "probed, irq %d\n", irq);
+	if (poll_touch) {
+		ts->poll_thread = kthread_run(ft_poll_thread, ts, "ft-poll");
+		if (IS_ERR(ts->poll_thread))
+			return PTR_ERR(ts->poll_thread);
+	}
+
+	dev_info(dev, "probed, irq %d%s\n", irq, poll_touch ? " (polling)" : "");
 	return 0;
+}
+
+static void ft8057s_remove(struct spi_device *spi)
+{
+	struct ft8057s *ts = spi_get_drvdata(spi);
+
+	/* stop the poller first: it talks to the chip, and a shutdown that
+	 * still has SPI traffic in flight hangs before the reboot. */
+	if (ts->poll_thread) {
+		kthread_stop(ts->poll_thread);
+		ts->poll_thread = NULL;
+	}
+	if (trace_mode)
+		device_remove_bin_file(&spi->dev, &ft_trace_attr);
 }
 
 static const struct of_device_id ft8057s_of_match[] = {
@@ -591,6 +779,7 @@ MODULE_DEVICE_TABLE(of, ft8057s_of_match);
 
 static struct spi_driver ft8057s_driver = {
 	.probe = ft8057s_probe,
+	.remove = ft8057s_remove,
 	.driver = {
 		.name = "ft8057s-spi",
 		.of_match_table = ft8057s_of_match,
