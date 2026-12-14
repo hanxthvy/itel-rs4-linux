@@ -56,6 +56,7 @@ struct hodafone_lcm {
 	struct drm_panel panel;
 	struct gpio_desc *reset_gpio;
 	struct gpio_desc *avdd;
+	struct backlight_device *bl;
 
 	bool prepared;
 	
@@ -375,7 +376,8 @@ static void lcm_panel_init(struct hodafone_lcm *ctx)
 	lcm_dcs_write_seq_static(ctx, 0xFF, 0x00, 0x00, 0x00);
 	lcm_dcs_write_seq_static(ctx, 0x00, 0x80);
 	lcm_dcs_write_seq_static(ctx, 0xFF, 0x00, 0x00);
-	lcm_dcs_write_seq_static(ctx, 0x51, 0x00, 0x00);
+	/* 12-bit WRDISBV; 0x00/0x00 means black, so boot at full brightness */
+	lcm_dcs_write_seq_static(ctx, 0x51, 0x0F, 0xFF);
 	lcm_dcs_write_seq_static(ctx, 0x53, 0x2C);
 	lcm_dcs_write_seq_static(ctx, 0x55, 0x00);
 	lcm_dcs_write_seq_static(ctx, 0x11);
@@ -600,6 +602,37 @@ static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connecto
 	return 1;
 }
 
+/* The DDIC owns the backlight on this board (vendor DT: led_mode 4 =
+ * MT65XX_LED_MODE_CUST_LCM), so brightness is MIPI DCS 0x51 over the DSI
+ * link. Neither disp_pwm nor the PMIC ISINK touch the LED string.
+ */
+static int lcm_bl_update_status(struct backlight_device *bl)
+{
+	struct hodafone_lcm *ctx = bl_get_data(bl);
+	struct mipi_dsi_device *dsi = to_mipi_dsi_device(ctx->dev);
+	u16 level = backlight_get_brightness(bl);
+	u8 payload[3] = {
+		MIPI_DCS_SET_DISPLAY_BRIGHTNESS,
+		(level >> 8) & 0x0F,
+		level & 0xFF,
+	};
+	ssize_t ret;
+
+	if (!ctx->prepared)
+		return 0;
+
+	ret = mipi_dsi_dcs_write_buffer(dsi, payload, sizeof(payload));
+	if (ret < 0) {
+		dev_err(ctx->dev, "failed to set brightness %u (%zd)\n", level, ret);
+		return ret;
+	}
+	return 0;
+}
+
+static const struct backlight_ops lcm_bl_ops = {
+	.update_status = lcm_bl_update_status,
+};
+
 static const struct drm_panel_funcs lcm_drm_funcs = {
 	.unprepare = lcm_unprepare,
 	.prepare = lcm_prepare,
@@ -700,10 +733,22 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	ctx->panel.funcs = &lcm_drm_funcs;
 #endif
 
-	/* Let DRM blank the linked backlight before disabling the DSI panel. */
-	ret = drm_panel_of_backlight(&ctx->panel);
-	if (ret)
-		return ret;
+	/* Backlight lives inside the DDIC: register it here instead of looking
+	 * for a DT phandle (this board has none). */
+	{
+		struct backlight_properties props = {
+			.type = BACKLIGHT_RAW,
+			.scale = BACKLIGHT_SCALE_LINEAR,
+			.max_brightness = 4095,
+			.brightness = 2048,
+		};
+
+		ctx->bl = devm_backlight_device_register(dev, "ft8057s-backlight",
+							dev, ctx, &lcm_bl_ops, &props);
+		if (IS_ERR(ctx->bl))
+			return PTR_ERR(ctx->bl);
+		ctx->panel.backlight = ctx->bl;
+	}
 
 	drm_panel_add(&ctx->panel);
 

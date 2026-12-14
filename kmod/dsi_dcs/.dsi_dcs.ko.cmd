@@ -1,0 +1,1 @@
+savedcmd_dsi_dcs.ko := aarch64-linux-gnu-ld -r -EL  -maarch64elf -z noexecstack --no-warn-rwx-segments --build-id=sha1 --force-group-allocation  -T /root/s666ln-work/src/linux-7.3/scripts/module.lds -o dsi_dcs.ko dsi_dcs.o dsi_dcs.mod.o .module-common.o
