@@ -22,7 +22,8 @@ set $accent #7e9cd8
 set $urgent #c34043
 set $inact  #2a2a37
 
-font pango:CaskaydiaCove Nerd Font 10
+# title bar sebelumnya 25 px (padding 6 4 + font 10); dikecilkan ~50% jadi 13 px
+font pango:CaskaydiaCove Nerd Font 6
 
 gaps inner 5
 gaps outer 10
@@ -43,8 +44,10 @@ client.unfocused        $inact $inact $fg     $inact $inact
 client.urgent           $urgent $urgent $fg   $urgent $urgent
 client.placeholder      $bg $bg $fg $bg $bg
 
-titlebar_border_thickness 2
-titlebar_padding 6 4
+titlebar_border_thickness 1
+# judul dibikin setipis mungkin: padding 6 4 + garis 2 bikin deko 25 px,
+# seperempat tinggi layar logis (360)
+titlebar_padding 5 1
 
 ### Efek kaca (swayfx) — sama persis dengan laptop
 animation_duration_ms 250

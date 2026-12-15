@@ -404,6 +404,18 @@ yang tersentuh. Flag yang benar adalah `--non-exclusive`.
 Diverifikasi dengan mengukur rect jendela sebelum/sesudah keyboard dibuka-tutup:
 329 -> 329 -> 329 (dulu 329 -> 129 -> 329).
 
+## Tinggi title bar
+
+Title bar 25 px terasa terlalu tebal di layar 360 px logis. Tingginya mengikuti
+font sway, jadi diturunkan setengahnya: `font pango:CaskaydiaCove Nerd Font 6`
+plus `titlebar_padding 5 1` dan `titlebar_border_thickness 1` -> deko 12 px.
+
+Catatan saat menyetel: satu-satunya angka yang benar-benar mengubah tinggi deko
+adalah ukuran font; `titlebar_padding` yang terlalu kecil (mis. `2 1`) tidak
+mengecilkan deko melainkan membuat teksnya terpotong. Perubahan juga baru
+terbaca setelah `swaymsg reload` selesai - kalau config ditulis setengah jadi,
+sway menampilkan nag error dan deko sempat terbaca 0.
+
 ## Bar tetap terlihat saat fullscreen
 
 Bar dulu `WlrLayer.Top`, dan jendela fullscreen digambar di atas layer itu -
