@@ -311,7 +311,8 @@ ShellRoot {
                     label: root.battIcon()
                         + (root.battChg ? " " + String.fromCodePoint(0xF0E7) : "")
                         + " " + root.battPct + "%"
-                    padRight: 16
+                    fontSize: 12
+                    padRight: 14
                     color: root.battPct <= 15 && !root.battChg ? "#c34043" : root.fg
                 }
 
