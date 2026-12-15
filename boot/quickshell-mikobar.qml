@@ -564,6 +564,15 @@ ShellRoot {
                 spacing: 0
 
                 NumText {
+                    // di HP tidak ada tombol Super, jadi jendela diatur dari sini
+                    label: "\u25a3"
+                    padRight: 16
+                    hoverable: true
+                    hoverOpacity: 0.7
+                    actLeft: function () { root.popover = root.popover === "win" ? "" : "win"; }
+                }
+
+                NumText {
                     label: root.netIcon()
                     padRight: 16
                     hoverable: true
@@ -1001,6 +1010,117 @@ ShellRoot {
                 }
             }
 
+            // ---------- kartu atur jendela ----------
+            // Di sway menggeser jendela butuh modifier ditahan sambil drag
+            // (floating_modifier), dan HP ini tidak punya tombol Super fisik.
+            // Jadi perpindahan dilakukan lewat perintah swaymsg, dipicu tombol.
+            Rectangle {
+                id: winCard
+                anchors.centerIn: parent
+                width: root.popover === "win" ? 260 : 0
+                height: root.popover === "win" ? 236 : 0
+                radius: 14
+                color: "#16161d"
+                border.width: 1
+                border.color: "#2a2a37"
+                clip: true
+                opacity: root.popover === "win" ? 1 : 0
+                Behavior on width {
+                    SpringAnimation { spring: 3.5; damping: 0.32 }
+                }
+                Behavior on height {
+                    SpringAnimation { spring: 3.5; damping: 0.34 }
+                }
+                Behavior on opacity {
+                    NumberAnimation { duration: 130 }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                Column {
+                    width: parent.width
+                    y: 8
+                    spacing: 2
+
+                    Item {
+                        width: parent.width
+                        height: 26
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Jendela"
+                            color: "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 13
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width - 24
+                        height: 1
+                        x: 12
+                        color: "#2a2a37"
+                    }
+
+                    Repeater {
+                        model: [
+                            { label: "Ke kiri", glyph: 0xF004D, cmd: "move left" },
+                            { label: "Ke kanan", glyph: 0xF0054, cmd: "move right" },
+                            { label: "Ke atas", glyph: 0xF0053, cmd: "move up" },
+                            { label: "Ke bawah", glyph: 0xF004F, cmd: "move down" },
+                            { label: "Melayang", glyph: 0xF0D8, cmd: "floating toggle" },
+                            { label: "Tutup jendela", glyph: 0xF0156, cmd: "kill" }
+                        ]
+
+                        delegate: Rectangle {
+                            id: winRow
+                            required property var modelData
+                            width: 260
+                            height: 30
+                            radius: 8
+                            color: winArea.containsMouse ? "#26263a" : "transparent"
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: String.fromCodePoint(winRow.modelData.glyph)
+                                color: winRow.modelData.cmd === "kill" ? "#c34043" : "#7e9cd8"
+                                font.family: root.mono
+                                font.pixelSize: 12
+                            }
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 40
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: winRow.modelData.label
+                                color: winRow.modelData.cmd === "kill" ? "#c34043" : "#dcd7ba"
+                                font.family: root.mono
+                                font.pixelSize: 12
+                            }
+
+                            MouseArea {
+                                id: winArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    // kartu tetap terbuka supaya bisa
+                                    // menggeser beberapa kali berturut-turut
+                                    Quickshell.execDetached(["sh", "-c",
+                                        "swaymsg " + winRow.modelData.cmd + " >/dev/null 2>&1"]);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+
 
 
 
@@ -1014,6 +1134,11 @@ ShellRoot {
         function open(): void { root.popover = "apps" }
         function close(): void { root.popover = "" }
         function toggle(): void { root.popover = root.popover === "apps" ? "" : "apps" }
+    }
+
+    IpcHandler {
+        target: "win"
+        function toggle(): void { root.popover = root.popover === "win" ? "" : "win" }
     }
 
     IpcHandler {

@@ -344,3 +344,19 @@ Yang dipasang:
 membaca berkas itu (itu urusan login shell), jadi `LANG=en_US.UTF-8` juga
 diekspor di `/etc/sv/sway/run` dan `/etc/profile`. Setelah itu peringatan Qt
 hilang dan karakter multibyte tampil benar (`locale` menunjukkan en_US.UTF-8).
+
+## Menggeser jendela tanpa keyboard
+
+Sway menggeser jendela lewat `floating_modifier` (di sini `$mod` = Super) yang
+ditahan sambil drag. HP tidak punya tombol Super fisik, jadi drag murni dengan
+jari tidak mungkin. Gantinya tombol ▣ di bar membuka kartu Jendela:
+
+- Ke kiri/kanan/atas/bawah -> `swaymsg move <arah>` (menata ulang di layout
+  tiling; untuk jendela melayang, menggeser posisinya)
+- Melayang -> `swaymsg floating toggle`
+- Tutup jendela -> `swaymsg kill`
+
+Kartunya sengaja tidak menutup setelah satu tombol ditekan, supaya bisa menggeser
+beberapa kali berturut-turut. Kalau nanti mau drag betulan, jalannya adalah
+menambah tombol Super di wvkbd (butuh build ulang) lalu tahan tombol itu sambil
+menggeser.
