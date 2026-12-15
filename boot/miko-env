@@ -1,0 +1,12 @@
+#!/bin/sh
+# Variabel lingkungan sesi sway, buat skrip yang dijalankan dari luar sway
+# (ssh, cron). Dipakai juga oleh miko-mode.
+export HOME=/root
+export XDG_RUNTIME_DIR=/run/user/0
+export LANG=en_US.UTF-8
+export WAYLAND_DISPLAY=$(ls /run/user/0 2>/dev/null | grep '^wayland-' | head -1)
+export SWAYSOCK=$(ls /run/user/0/sway-ipc.* 2>/dev/null | head -1)
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+	DBUS_SESSION_BUS_ADDRESS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /root/.dbus/session-bus/*-0 2>/dev/null | tr -d "'")
+	export DBUS_SESSION_BUS_ADDRESS
+fi

@@ -81,16 +81,16 @@ layer_effects "fuzzel" {
 }
 
 ### Output
-# Satu panel. Tidak ada wallpaper di mesin ini; warna kanagawa polos.
-# Potret: panel 720x1612 dengan transform 0 dan scale 2 -> area logis 360x806.
-# (Sebelumnya transform 90 untuk landscape 806x360.)
+# Satu panel. transform ada di ~/.config/sway/mode.conf (ditulis miko-mode):
+#   desktop -> transform 90, area logis 806x360
+#   phone   -> transform 0,  area logis 360x806
 output DSI-1 {
-    transform 0
     scale 2
-    # fill: gambar 735x471 ditaruh di layar 1612x720 tanpa distorsi, sisi
-    # yang lebih lebar dipotong
+    # fill: gambar 735x471 ditaruh di layar tanpa distorsi, sisi yang lebih
+    # lebar dipotong
     bg $wall fill
 }
+include ~/.config/sway/mode.conf
 
 ### Autostart
 # Sengaja tidak ada alacritty dan tidak ada keyboard layar: keduanya dibuka

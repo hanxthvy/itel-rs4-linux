@@ -1,0 +1,46 @@
+#!/bin/sh
+# miko-mode desktop|phone - tukar tata letak layar.
+#
+#   desktop : transform 90 (806x360) + quickshell mikobar (bar bawah,
+#             popover, kartu Pintasan)
+#   phone   : transform 0  (360x806) + quickshell miko-phone (bar atas,
+#             laci aplikasi, quick settings, notifikasi)
+#
+# Transform ditulis ke ~/.config/sway/mode.conf (di-include sway config) lalu
+# sway di-reload; quickshell dimatikan dan dijalankan dengan config yang cocok.
+# Cara ini tidak menyentuh hardware: panelnya memang 720x1612 asli potret.
+set -u
+
+# Lingkungan sesi sway (WAYLAND_DISPLAY, SWAYSOCK, DBUS_SESSION_BUS_ADDRESS).
+# Tanpa ini miko-mode yang dipanggil dari tempat lain tidak bisa bicara ke sway.
+[ -r /usr/local/bin/miko-env ] && . /usr/local/bin/miko-env
+
+CONF=/root/.config/sway/mode.conf
+
+write_conf() {
+	printf 'output DSI-1 transform %s\n' "$1" > "$CONF"
+}
+
+restart_shell() {
+	pkill -x quickshell 2>/dev/null
+	sleep 0.5
+	setsid quickshell -c "$1" -n -d >/tmp/qs-mode.log 2>&1 < /dev/null &
+	sleep 0.5
+}
+
+case "${1:-}" in
+phone)
+	write_conf 0
+	swaymsg reload >/dev/null 2>&1
+	restart_shell miko-phone
+	;;
+desktop|"")
+	write_conf 90
+	swaymsg reload >/dev/null 2>&1
+	restart_shell mikobar
+	;;
+*)
+	echo "pemakaian: miko-mode desktop|phone" >&2
+	exit 2
+	;;
+esac

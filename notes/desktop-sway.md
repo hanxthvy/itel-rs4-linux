@@ -584,3 +584,48 @@ Jadi speaker bisa bunyi kalau ada driver AFE MT6789 + mesin kartu (mt6366 codec
 sudah ada). Itu port driver baru, bukan perbaikan setelan. Catatan: tombol
 volume di `mtk-pmic-keys` saat ini terlaporkan sebagai KEY_COMMA/KEY_DOT (51/52),
 bukan KEY_VOLUMEUP/DOWN - perlu dibetulkan di DT kalau audionya sudah ada.
+
+## Dua mode: desktop dan ponsel
+
+`miko-mode desktop|phone` (`/usr/local/bin/miko-mode`):
+
+- menulis `output DSI-1 transform 90` (desktop, 806x360) atau `transform 0`
+  (ponsel, 360x806) ke `/root/.config/sway/mode.conf`, lalu `swaymsg reload`
+- mematikan quickshell dan menjalankannya lagi dengan config yang cocok:
+  `mikobar` (desktop) atau `miko-phone` (ponsel)
+- sumber lingkungan sesi (`WAYLAND_DISPLAY`, `SWAYSOCK`,
+  `DBUS_SESSION_BUS_ADDRESS`) dari `/usr/local/bin/miko-env`, jadi tetap jalan
+  walau dipanggil dari shell bersih atau dari QML
+
+Masuk ke ponsel: tombol "Mode ponsel" di kartu Pintasan (mikobar) atau tile
+"Desktop" di quick settings (miko-phone).
+
+### Mode ponsel (`/root/.config/quickshell/miko-phone/shell.qml`)
+
+- Bar atas 28 px: jam, ikon wifi, baterai persen. Ketuk bar -> quick settings.
+- Layar utama bersih (wallpaper + pegangan "Laci aplikasi"), ketuk di mana saja
+  untuk buka laci.
+- Laci aplikasi ala Android: grid 4 kolom dari `DesktopEntries.applications`,
+  scroll, ketuk = jalankan lalu laci tertutup.
+- Quick settings: tile WiFi (ip link set wlan0 up/down + dhcpcd -n), Desktop,
+  Terang -/+ (tulis `/sys/class/backlight/ft8057s-backlight/brightness`),
+  dan daftar notifikasi.
+- Navigation bar bawah 44 px: back (tutup laci/QS, else swaymsg kill), home
+  (layar utama), recents (`swaymsg workspace back_and_forth`).
+- Notifikasi: `NotificationServer` (Quickshell.Services.Notifications). Di
+  quickshell 0.3.2 `trackedNotifications` tetap kosong walau sinyal
+  `notification` datang, jadi daftar disimpan sendiri (`root.notifView`, objek
+  polos buat Repeater + ref untuk `dismiss()`).
+- IPC buat uji: `quickshell -c miko-phone ipc call phone qs|close|drawer|home|notifCount|lastNotif`.
+
+### D-Bus sesi
+
+Sway dijalankan tanpa DBUS_SESSION_BUS_ADDRESS sehingga server notifikasi
+quickshell tidak bisa mendaftar. `sv-sway-run` sekarang `eval $(dbus-launch
+--sh-syntax)` kalau variabel itu kosong. Tanpa ini notify-send gagal dan
+notifikasi tidak masuk. `libnotify` dipasang untuk notify-send (uji saja).
+
+Catatan lapisan layer-shell: urutan pemanggilan di file QML menentukan
+tumpukan di layer yang sama. Laci (drawer) dan quick settings dua-duanya
+WlrLayer.Overlay, jadi blok drawer harus ditulis SEBELUM blok QS; kalau
+terbalik, laci menutupi lembar quick settings.

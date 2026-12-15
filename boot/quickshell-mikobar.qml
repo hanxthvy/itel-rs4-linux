@@ -927,7 +927,7 @@ ShellRoot {
                 id: shrtCard
                 anchors.centerIn: parent
                 width: root.popover === "shrt" ? (root.potret ? 336 : 330) : 0
-                height: root.popover === "shrt" ? 190 : 0
+                height: root.popover === "shrt" ? 228 : 0
                 radius: 14
                 color: "#16161d"
                 border.width: 1
@@ -1033,6 +1033,33 @@ ShellRoot {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: root.superMode = !root.superMode
+                        }
+                    }
+
+                    // masuk ke mode ponsel (laci aplikasi + quick settings)
+                    Rectangle {
+                        x: 12
+                        width: 306
+                        height: 32
+                        radius: 8
+                        color: modeArea.containsMouse ? "#26263a" : "#1f1f28"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: String.fromCodePoint(0xF108) + "  Mode ponsel"
+                            color: "#7e9cd8"
+                            font.family: root.mono
+                            font.pixelSize: 11
+                        }
+
+                        MouseArea {
+                            id: modeArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: {
+                                root.popover = "";
+                                Quickshell.execDetached(["/usr/local/bin/miko-mode", "phone"]);
+                            }
                         }
                     }
 

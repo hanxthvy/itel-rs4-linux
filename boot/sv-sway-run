@@ -26,4 +26,12 @@ export LC_ALL=
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin
 
+# Sesi D-Bus. Tanpa ini quickshell (NotificationServer), portal, dan aplikasi
+# yang dijalankan dari sway tidak bisa bicara ke org.freedesktop.Notifications
+# karena DBUS_SESSION_BUS_ADDRESS tidak ada di lingkungan mereka.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+	eval "$(dbus-launch --sh-syntax 2>/dev/null)"
+	export DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
+fi
+
 exec sway
