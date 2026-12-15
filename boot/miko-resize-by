@@ -1,0 +1,23 @@
+#!/bin/sh
+# miko-resize-by: ubah ukuran jendela melayang sebesar DX DY piksel logis.
+#
+# Dipakai touchresize (tiga jari). Sebelumnya daemon itu menyuntik
+# Super+klik kanan lewat uinput, tapi kursor hasil suntikan sering tidak berada
+# di atas jendela sehingga tarikannya tidak mengenai apa pun. Perintah IPC ini
+# langsung menyasar jendela yang fokus, jadi tidak bergantung posisi kursor.
+#
+# `resize set W H` tidak berlaku untuk jendela melayang; yang jalan adalah
+# `resize set width W height H`.
+id=$(swaymsg -t get_tree | jq -r 'first(.. | objects | select(.focused == true and .app_id != null)) | .id')
+[ -z "$id" ] && exit 0
+
+read -r w h <<EOF
+$(swaymsg -t get_tree | jq -r --argjson id "$id" '.. | objects | select(.id == $id) | "\(.rect.width) \(.rect.height)"')
+EOF
+
+nw=$((w + ${1:-0}))
+nh=$((h + ${2:-0}))
+[ "$nw" -lt 200 ] && nw=200
+[ "$nh" -lt 150 ] && nh=150
+
+swaymsg "[con_id=$id] resize set width $nw height $nh" >/dev/null

@@ -407,22 +407,27 @@ Diverifikasi dengan mengukur rect jendela sebelum/sesudah keyboard dibuka-tutup:
 ## Resize dengan tiga jari
 
 Hitbox resize di sway persis selebar border, jadi memperbesar area pegang selalu
-berarti menebalkan garisnya. Jalan keluarnya bukan border: `touchresize`
-(`tools/touchresize.c` -> `/usr/local/bin/touchresize`, service runit
-`touchresize`) membaca multi-touch dari panel dan, begitu tiga jari bergerak
-lebih dari 24 px, menyuntikkan Super + tombol kanan + gerak relatif lewat uinput.
-Sway melihatnya sebagai $mod+klik kanan lalu geser, jadi jendela berubah ukuran
-tanpa border disentuh.
+berarti menebalkan garisnya. Jalan keluarnya bukan border:
 
-Sama seperti percobaan dua jari sebelumnya: kursor dipindah dulu ke titik jari
-(`swaymsg seat - cursor set py/2 px/2`), dan jendela dipastikan melayang
-(`floating enable`) karena resize hanya berlaku untuk jendela melayang.
+- `tools/touchresize.c` -> `/usr/local/bin/touchresize` (service runit
+  `touchresize`) membaca multi-touch dan mengubah gerak tiga jari jadi selisih
+  ukuran.
+- `/usr/local/bin/miko-resize-by DX DY` menyasar jendela terfokus lewat IPC
+  (`resize set width W height H`) dan mengunci ukuran minimum 200x150.
 
-Jalur suntikan diverifikasi di perangkat: `touchresize --test` mengubah rect
-alacritty 644x240 -> 743x334 dengan border tetap 2 px.
+Percobaan pertama menyuntikkan pointer virtual (Super + klik kanan). Itu gagal
+di perangkat: kursor hasil suntikan tidak berada di atas jendela sehingga tidak
+ada yang tertarik, dan sumbu geraknya terbalik. Sekarang pointer tidak dipakai
+sama sekali - tidak ada `seat - cursor set` di biner.
 
-Catatan lama: percobaan menebalkan border (6 px, warna gelap, lalu transparan,
-lalu hanya saat fokus) semuanya buruk dan sudah dibatalkan.
+Pemetaan sumbu (panel 720x1612, transform 90, scale 2):
+`dx_logis = -dy_panel / 2`, `dy_logis = dx_panel / 2`.
+
+Diverifikasi di perangkat: `touchresize --test` mengubah rect alacritty
+644x240 -> 724x288 dengan border tetap 2 px.
+
+Catatan lama: percobaan menebalkan border (6 px, warna gelap, transparan, hanya
+saat fokus) semuanya buruk dan sudah dibatalkan.
 
 ## Tinggi title bar
 
