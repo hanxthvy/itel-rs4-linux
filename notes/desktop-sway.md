@@ -286,3 +286,24 @@ tombol: event evdev dan `EVIOCGKEY`. Dua temuan yang mahal:
   daemon yang membaca setelah `select` akan menggantung pada sentuhan pertama
   dan tombol power mati total. Wajib `O_NONBLOCK`, atau baca hanya sebanyak
   yang siap.
+
+## Keyboard layar menutup sendiri
+
+`boot/kbdhide` -> `/usr/local/bin/kbdhide`, service `kbdhide` di runit. wvkbd
+adalah layer-shell surface, jadi dia tidak tahu ada sentuhan di luar dirinya;
+yang dipantau adalah fokus window lewat `swaymsg -t subscribe -m '["window"]'`:
+
+- terminal fokus (`alacritty`, `foot`, `kitty`) -> keyboard dibiarkan.
+- fokus pindah ke aplikasi lain, atau ke workspace/root (app_id kosong) ->
+  keyboard dimatikan.
+- event `close`/`kill` -> tunggu 0.4 detik, kalau sudah tidak ada alacritty
+  hidup berarti fokus jatuh ke root (sway tidak mengirim event fokus untuk
+  root) lalu matikan.
+
+Terbukti: keyboard hidup saat terminal fokus, mati saat terminal ditutup, dan
+tidak ikut mati saat kartu popover bar dibuka (layer surface tidak memicu event
+fokus window), jadi mengetik password wifi tetap aman.
+
+Payload `["window::focus"]` ditolak swayfx dengan `success:false`; yang diterima
+hanya `["window"]`. Jangan pakai `pkill -f kbdhide` dari sesi SSH - pola itu
+cocok dengan command line SSH itu sendiri dan mematikan sesinya.

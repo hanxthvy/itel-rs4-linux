@@ -1,0 +1,46 @@
+#!/bin/sh
+# kbdhide: tutup keyboard layar begitu fokus pindah dari terminal.
+#
+# wvkbd itu layer-shell surface milik compositor, jadi dia tidak pernah tahu ada
+# sentuhan di luar dirinya. Yang bisa dipantau adalah fokus window: selama
+# terminal yang fokus, keyboard dibiarkan; begitu fokus pindah ke aplikasi lain
+# (atau ke root), keyboard dimatikan. Tombol keyboard di bar menyalakannya lagi.
+#
+# Payload yang diterima swayfx adalah ["window"], bukan ["window::focus"] -
+# yang terakhir ditolak dengan success:false. Tiap event datang sebagai satu
+# baris JSON padat, dan event fokus membawa app_id window yang baru fokus.
+export XDG_RUNTIME_DIR=/run/user/0
+export SWAYSOCK=$(ls /run/user/0/sway-ipc.* 2>/dev/null | head -1)
+export HOME=/root
+[ -n "$SWAYSOCK" ] || exit 1
+
+# alacritty melaporkan app_id "Alacritty", jadi perbandingannya lewat huruf kecil
+TERM_IDS="alacritty foot kitty"
+
+hide_kbd() {
+	pgrep -x wvkbd-mobintl >/dev/null && pkill -x wvkbd-mobintl
+}
+
+swaymsg -t subscribe -m '["window"]' | while IFS= read -r line; do
+	case "$line" in
+	*'"change": "close"'*|*'"change": "kill"'*)
+		# alacritty masih ada sesaat setelah event ini, jadi beri jeda
+		# dulu; kalau ternyata sudah tidak ada terminal, keyboard tutup.
+		sleep 0.4
+		pgrep -x alacritty >/dev/null || hide_kbd
+		;;
+	*'"change": "focus"'*)
+		app=$(printf '%s' "$line" \
+			| sed -n 's/.*"app_id": "\([^"]*\)".*/\1/p' | head -1 | tr 'A-Z' 'a-z')
+		if [ -z "$app" ]; then
+			# fokus jatuh ke workspace/root: keyboard tidak ada gunanya
+			hide_kbd
+		else
+			case " $TERM_IDS " in
+			*" $app "*) ;;
+			*) hide_kbd ;;
+			esac
+		fi
+		;;
+	esac
+done

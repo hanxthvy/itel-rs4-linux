@@ -1,0 +1,6 @@
+#!/bin/sh
+# runit service: /etc/sv/kbdhide/run  (symlink into /var/service/kbdhide)
+# Menutup keyboard layar saat fokus pindah dari terminal; lihat
+# /usr/local/bin/kbdhide.
+exec 2>&1
+exec /usr/local/bin/kbdhide
