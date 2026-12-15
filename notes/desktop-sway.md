@@ -256,3 +256,33 @@ dan `HOME` di-set sendiri sebelum memanggil quickshell.
 Catatan praktis: `scp` ke `/usr/local/bin/pwrkeyd` gagal dengan "Failure" kalau
 daemon-nya masih jalan (ETXTBSY), jadi `sv down pwrkeyd` dulu, salin, lalu
 `sv up pwrkeyd`.
+
+## Keyboard layar (wvkbd)
+
+Bisa dikustomisasi, tapi tidak lewat berkas konfigurasi: wvkbd cuma punya flag
+command line. Semua setelan dikumpulkan di `boot/miko-kbd` ->
+`/usr/local/bin/miko-kbd` (warna kanagawa, font CaskaydiaCove 11, tinggi
+landscape 200, radius 6), dan tombol keyboard di bar memanggil skrip itu.
+Ganti satu nilai di situ, keyboard-nya ikut.
+
+Flag yang tersedia: `--bg --fg --fg-sp --press --press-sp --swipe --swipe-sp
+--text --text-sp --alpha -R -H -L --fn`, plus `--list-layers` untuk melihat
+lapisan yang ada (full, fullwide, special, specialpad, simple, dialer) dan `-l`
+untuk memilihnya.
+
+Nama key di bar kuubah jadi memanggil skrip ini; `pkill -x wvkbd-mobintl` tetap
+dipakai untuk mematikan, dan itu juga jalan saat kolom password ditutup.
+
+## pwrkeyd dan jebakan evdev
+
+`tools/keytest.c` (diagnostik, tidak dipasang) membandingkan dua sumber status
+tombol: event evdev dan `EVIOCGKEY`. Dua temuan yang mahal:
+
+- **`evdev` di board ini tidak melaporkan tekan saat terjadi.** Tahan 3 detik
+  datang sebagai press+release berjarak 1636 ms, kadang keduanya di
+  milidetik yang sama. Jadi durasi harus diukur dari `EVIOCGKEY` (status
+  tombol di kernel), bukan selisih timestamp event.
+- **`read()` pada evdev memblokir kalau tidak ada event berikutnya**, jadi
+  daemon yang membaca setelah `select` akan menggantung pada sentuhan pertama
+  dan tombol power mati total. Wajib `O_NONBLOCK`, atau baca hanya sebanyak
+  yang siap.

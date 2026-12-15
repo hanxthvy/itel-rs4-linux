@@ -177,7 +177,7 @@ ShellRoot {
             root.pskTarget = e.ssid;
             root.pskText = "";
             // keyboard layar cuma untuk kolom password
-            action.run("pgrep -x wvkbd-mobintl >/dev/null || setsid wvkbd-mobintl -L 200 >/dev/null 2>&1 &");
+            action.run("pgrep -x wvkbd-mobintl >/dev/null || setsid /usr/local/bin/miko-kbd >/dev/null 2>&1 &");
         } else
             runWifi(["connect-psk", e.ssid, ""], 2500);
     }
@@ -578,7 +578,7 @@ ShellRoot {
                     hoverable: true
                     hoverOpacity: 0.7
                     actLeft: function () {
-                        action.run("pkill -x wvkbd-mobintl || setsid wvkbd-mobintl -L 200 >/dev/null 2>&1 &");
+                        action.run("pkill -x wvkbd-mobintl || setsid /usr/local/bin/miko-kbd >/dev/null 2>&1 &");
                     }
                 }
 

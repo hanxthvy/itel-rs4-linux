@@ -1,0 +1,18 @@
+#!/bin/sh
+# Keyboard layar (wvkbd) dengan warna kanagawa, sama keluarga dengan bar.
+#
+# wvkbd tidak punya berkas konfigurasi: semuanya flag command line. Karena itu
+# setelannya dikumpulkan di sini, bukan disebar ke tiap pemanggil - tombol
+# keyboard di bar dan autostart sama-sama memanggil skrip ini.
+exec /usr/bin/wvkbd-mobintl \
+    -L 200 -R 6 \
+    --fn "CaskaydiaCove Nerd Font 11" \
+    --bg 16161d \
+    --fg 2a2a37 \
+    --fg-sp 1f1f28 \
+    --press 7e9cd8 \
+    --press-sp 54546d \
+    --swipe 54546d \
+    --swipe-sp 3b3b4d \
+    --text dcd7ba \
+    --text-sp 7e9cd8
