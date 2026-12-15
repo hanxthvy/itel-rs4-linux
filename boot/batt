@@ -1,0 +1,34 @@
+#!/bin/sh
+# Persentase baterai untuk bar. Datanya dari auxadc MT6358, bukan dari charger:
+# /sys/class/power_supply tidak punya node battery (driver sgm41542 di i2c6/0x6b
+# tidak mendaftarkan power_supply), tapi PMIC tetap mengukur BATADC.
+#
+# Konversi mengikuti skala yang diekspor driver iio itu sendiri:
+#   mV = raw * 5400 / 32768
+# (scale 5400 dan penyebut 32768 = 15 bit auxadc; dicek: raw 27172 -> 4478 mV,
+# masuk akal untuk baterai yang baru dicabut dari charger).
+#
+# Nilai itu tegangan open-circuit, jadi persentase dihitung dari kurva Li-ion
+# dan hanya perkiraan: ±5% saat ada beban berat.
+RAW=/sys/bus/iio/devices/iio:device0/in_resistance0_raw
+ONLINE=/sys/class/power_supply/tcpm-source-psy-5-004e/online
+
+raw=$(cat "$RAW" 2>/dev/null)
+[ -n "$raw" ] || { echo "0 0"; exit 0; }
+
+chg=$(cat "$ONLINE" 2>/dev/null)
+[ "$chg" = "1" ] || chg=0
+
+awk -v raw="$raw" -v chg="$chg" 'BEGIN {
+	mv = raw * 5400 / 32768;
+	n = split("3400:0 3500:6 3600:14 3700:25 3800:38 3900:52 4000:66 4100:78 4200:88 4300:94 4450:100", a, " ");
+	for (i = 1; i <= n; i++) { split(a[i], kv, ":"); v[i] = kv[1]; p[i] = kv[2] }
+	if (mv <= v[1]) pct = 0;
+	else if (mv >= v[n]) pct = 100;
+	else for (i = 1; i < n; i++)
+		if (mv >= v[i] && mv < v[i+1]) {
+			pct = p[i] + (p[i+1] - p[i]) * (mv - v[i]) / (v[i+1] - v[i]);
+			break;
+		}
+	printf "%d %d\n", pct, chg;
+}'

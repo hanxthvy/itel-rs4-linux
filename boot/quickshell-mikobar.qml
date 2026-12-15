@@ -48,6 +48,40 @@ ShellRoot {
         }
     }
 
+    // ---------- baterai ----------
+    // Tidak ada /sys/class/power_supply/battery di mesin ini; /usr/local/bin/batt
+    // membaca BATADC MT6358 dan mengembalikan "persen charging".
+    property int battPct: 0
+    property bool battChg: false
+
+    Process {
+        id: battProc
+        command: ["/usr/local/bin/batt"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim().split(" ");
+                root.battPct = parseInt(p[0]) || 0;
+                root.battChg = (p[1] === "1");
+            }
+        }
+    }
+    Timer {
+        interval: 10000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!battProc.running) battProc.running = true
+    }
+
+    // ikon baterai Nerd Font sesuai tingkat
+    function battIcon() {
+        if (root.battPct >= 95) return String.fromCodePoint(0xF240);
+        if (root.battPct >= 70) return String.fromCodePoint(0xF241);
+        if (root.battPct >= 45) return String.fromCodePoint(0xF242);
+        if (root.battPct >= 20) return String.fromCodePoint(0xF243);
+        return String.fromCodePoint(0xF244);
+    }
+
     // ---------- workspace (laptop pakai hyprland, di sini sway) ----------
     property var workspaces: [1]
     property int focused: 1
@@ -347,6 +381,14 @@ ShellRoot {
                     actLeft: function () {
                         action.run("pkill -x wvkbd-mobintl || setsid wvkbd-mobintl -L 200 >/dev/null 2>&1 &");
                     }
+                }
+
+                NumText {
+                    label: root.battIcon()
+                        + (root.battChg ? " " + String.fromCodePoint(0xF0E7) : "")
+                        + " " + root.battPct + "%"
+                    padRight: 16
+                    color: root.battPct <= 15 && !root.battChg ? "#c34043" : root.fg
                 }
 
                 Text {

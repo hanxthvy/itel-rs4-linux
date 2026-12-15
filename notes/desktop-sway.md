@@ -146,3 +146,26 @@ Ikon aplikasi butuh dua hal, dan keduanya absen di rootfs ini:
 
 `quickshell ipc` juga perlu `-c mikobar`; tanpa itu ia mencari konfigurasi
 "default" dan gagal dengan "Could not find default config directory".
+
+## Baterai (tidak ada power_supply, jadi ambil dari PMIC)
+
+Tidak ada `/sys/class/power_supply/battery` dan driver charger sgm41542
+(i2c6 0x6b) tidak mendaftarkan power_supply, tetapi MT6358 tetap mengukur
+BATADC. Yang dibaca adalah `in_resistance0_raw` (channel `bat_adc`, tipe
+IIO_RESISTANCE - namanya menyesatkan), dan skalanya diekspor driver iio itu
+sendiri:
+
+    mV = raw * 5400 / 32768
+
+`/usr/local/bin/batt` mengubahnya jadi `persen charging`, dengan kurva Li-ion
+(3400 mV = 0%, 4450 mV = 100%) dan bit charging dari
+`/sys/class/power_supply/tcpm-source-psy-5-004e/online`. Bar memanggilnya tiap
+10 detik; di bawah 15% angkanya merah.
+
+Ini tegangan open-circuit, jadi perkiraan: saat charger baru dicabut nilainya
+masih tinggi (4.478 V -> 100%), dan saat beban berat bisa terbaca ~5% lebih
+rendah. Kalau terasa meleset, ubah tabel mV:persen di skrip itu, jangan di QML.
+
+Register charger bisa dibaca mentah kalau perlu: `i2cget -y 6 0x6b 0x0b`
+(0xb4 di mesin ini - bit 7 = conversion start, datanya tidak dipakai karena
+skalanya tidak jelas).
