@@ -345,34 +345,16 @@ membaca berkas itu (itu urusan login shell), jadi `LANG=en_US.UTF-8` juga
 diekspor di `/etc/sv/sway/run` dan `/etc/profile`. Setelah itu peringatan Qt
 hilang dan karakter multibyte tampil benar (`locale` menunjukkan en_US.UTF-8).
 
-## Geser jendela dengan dua jari
+## Title bar jendela melayang
 
-Sway menggeser jendela lewat `floating_modifier` ($mod = Super) yang ditahan
-sambil drag, dan layar sentuh tidak punya tombol Super. `bindgesture` juga tidak
-menolong: itu hanya untuk touchpad, bukan touchscreen.
+Sway sudah bisa menggambar title bar sendiri: `default_floating_border normal`.
+Config ini sempat mematikannya dengan `pixel`, jadi jendela melayang tampak tanpa
+kepala dan tidak bisa diseret. Sekarang `default_floating_border normal 2` -
+title bar muncul, bisa diseret untuk memindahkan jendela, dan tebal tepinya
+tetap 2 px seperti semula. Jendela tiling tetap `default_border pixel 2`.
 
-Jalan yang dipakai: `tools/touchmove.c` -> `/usr/local/bin/touchmove`, service
-runit `touchmove`, membaca multi-touch langsung dari `/dev/input/event1`. Begitu
-dua jari bergerak lebih dari 24 px, daemon menegakkan `KEY_LEFTMETA`, menekan
-`BTN_LEFT`, lalu mengirim gerak relatif lewat uinput; satu jari tidak
-diapa-apakan, jadi sentuhan biasa tetap milik aplikasi.
-
-Jalur suntikannya sudah diverifikasi di perangkat: `touchmove --test` menggeser
-jendela alacritty dari rect (1,-2) ke (119,57), persis perilaku mod+drag.
-Kartu "Jendela" yang sempat dibuat lewat tombol bar dihapus lagi karena
-gesture ini yang dipakai.
-
-Dua koreksi penting yang muncul saat dicoba di perangkat:
-
-- **Kursor virtual tidak ada di atas jendela.** Pointer uinput hanya bergerak
-  relatif, jadi titik awalnya di tempat terakhir. Sekarang saat gesture mulai,
-  kursor dipindah ke titik jari dengan `swaymsg seat - cursor set lx ly`
-  (panel portrait 720x1612, transform 90, scale 2 -> `lx = py/2`, `ly = px/2`).
-- **Sway tidak menggeser jendela tiling dengan mod+drag** - hanya jendela
-  melayang. Jadi gesture ini menjalankan `swaymsg floating enable` pada jendela
-  yang fokus dulu, baru menekan Super+klik kiri. Akibatnya jendela tetap
-  melayang setelah digeser, sama seperti mod+drag di desktop.
-
-Catatan: selama menggeser, panel tetap mengirim sentuhan ke aplikasi di bawah
-jendela, jadi aplikasi bisa ikut menggulir. Kalau mengganggu, langkah
-berikutnya adalah menelan event di driver touch saat dua jari aktif.
+Percobaan sebelumnya membuat header sendiri lewat quickshell (tiga titik ala
+macOS) - itu dibuang: sway sudah punya, dan overlay buatan sendiri menambah satu
+permukaan per jendela plus polling `swaymsg -t get_tree` tiap 700 ms yang tidak
+perlu. `default_border pixel 6` yang sempat dipakai untuk mempermudah resize
+sentuh juga dikembalikan ke 2 atas permintaan.

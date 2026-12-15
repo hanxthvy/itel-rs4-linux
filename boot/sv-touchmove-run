@@ -1,5 +1,0 @@
-#!/bin/sh
-# runit service: /etc/sv/touchmove/run
-# Dua jari digeser = geser jendela (lihat tools/touchmove.c).
-exec 2>&1
-exec /usr/local/bin/touchmove /dev/input/event1

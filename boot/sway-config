@@ -33,7 +33,9 @@ smart_borders on
 animation_duration_ms 180
 
 default_border pixel 2
-default_floating_border pixel 2
+# Jendela melayang pakai title bar bawaan sway (bukan digambar quickshell):
+# bisa diseret untuk memindahkan jendela. Tebalnya tetap 2 px.
+default_floating_border normal 2
 
 client.focused          $accent $accent $bg    $accent $accent
 client.focused_inactive $inact $inact $fg     $inact $inact
