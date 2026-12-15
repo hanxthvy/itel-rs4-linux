@@ -482,3 +482,20 @@ satu per workspace, jadi tidak ada yang perlu difokus atau dibelah.
 Title bar sway tidak punya tombol: dekorasi itu digambar sway sendiri dan tidak
 ada API untuk menaruh tombol di dalamnya. Karena itu tombol tutup/melayang/penuh
 ditaruh di kartu Pintasan, bukan di kepala jendela.
+
+## Setup Hermes di HP (tanpa riwayat)
+
+Yang disalin dari laptop hanya setelan dan kepribadian, bukan riwayat sesi:
+
+- `config.yaml` (13 baris): blok `model` apa adanya - `frontend_dev`, provider
+  `custom`, `base_url https://9r.hanxthvy.my.id/v1`, api_key 9router, context
+  330k - plus `agent` (max_turns, reasoning_effort, image_input_mode) dan
+  `display.interface: cli`.
+- `.env` (14 kunci, mode 600) dan `SOUL.md` (16 KB).
+- `skills/` (20 entri, 12 MB) dan `memories/{MEMORY,USER}.md`.
+
+Tidak disalin: `state.db`, `sessions/`, `.hermes_history`, cache. Sesi percobaan
+setelah verifikasi dihapus supaya HP mulai bersih.
+
+Verifikasi: `hermes chat -q` di HP menjawab lewat 9router (model frontend_dev),
+`hermes config get model.default` = frontend_dev, dan `USER.md` termuat.
