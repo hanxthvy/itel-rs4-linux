@@ -692,8 +692,11 @@ static int ft8057s_probe(struct spi_device *spi)
 	input->id.bustype = BUS_SPI;
 	/* protocol B: this declares ABS_MT_SLOT and ABS_MT_TRACKING_ID */
 	input_mt_init_slots(input, FT_MAX_TOUCH, 0);
-	input_set_abs_params(input, ABS_MT_POSITION_X, 0, 5759, 0, 0);
-	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, 12895, 0, 0);
+	/* The fw reports panel pixels directly: a corner-to-corner drag gives
+	 * x 28..675 and y 22..1579 on this 720x1612 panel, so the absolute
+	 * range is the panel, not the vendor's 5759x12895 grid. */
+	input_set_abs_params(input, ABS_MT_POSITION_X, 0, 719, 0, 0);
+	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, 1611, 0, 0);
 	input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
 	ret = input_mt_init_slots(input, FT_MAX_TOUCH, INPUT_MT_DIRECT);
 	if (ret)
