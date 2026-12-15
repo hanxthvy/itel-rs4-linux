@@ -573,6 +573,15 @@ ShellRoot {
                 }
 
                 NumText {
+                    // pintasan yang biasanya butuh keyboard layar
+                    label: "\uf0e7"
+                    padRight: 16
+                    hoverable: true
+                    hoverOpacity: 0.7
+                    actLeft: function () { root.popover = root.popover === "shrt" ? "" : "shrt"; }
+                }
+
+                NumText {
                     label: "\uf11c"
                     padRight: 18
                     hoverable: true
@@ -898,6 +907,166 @@ ShellRoot {
                 }
             }
 
+            // ---------- modal pintasan ----------
+            // Keyboard layar dipakai sesekali saja, jadi aksi yang biasanya
+            // butuh $mod+/$mod+A/$mod+angka dipindah ke sini.
+            Rectangle {
+                id: shrtCard
+                anchors.centerIn: parent
+                width: root.popover === "shrt" ? 330 : 0
+                height: root.popover === "shrt" ? 246 : 0
+                radius: 14
+                color: "#16161d"
+                border.width: 1
+                border.color: "#2a2a37"
+                clip: true
+                opacity: root.popover === "shrt" ? 1 : 0
+                Behavior on width {
+                    SpringAnimation { spring: 3.5; damping: 0.32 }
+                }
+                Behavior on height {
+                    SpringAnimation { spring: 3.5; damping: 0.34 }
+                }
+                Behavior on opacity {
+                    NumberAnimation { duration: 130 }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                Column {
+                    width: parent.width
+                    y: 10
+                    spacing: 6
+
+                    Item {
+                        width: parent.width
+                        height: 20
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Pintasan"
+                            color: "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 13
+                        }
+                    }
+
+                    // workspace
+                    Row {
+                        x: 12
+                        spacing: 6
+
+                        Repeater {
+                            model: 5
+
+                            delegate: Rectangle {
+                                id: wsBtn
+                                required property int index
+                                width: 57
+                                height: 34
+                                radius: 8
+                                color: wsArea.containsMouse ? "#26263a" : "#1f1f28"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: wsBtn.index + 1
+                                    color: "#dcd7ba"
+                                    font.family: root.mono
+                                    font.pixelSize: 14
+                                }
+
+                                MouseArea {
+                                    id: wsArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: {
+                                        Quickshell.execDetached(["swaymsg", "workspace", "number",
+                                            String(wsBtn.index + 1)]);
+                                        root.popover = "";
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // aksi jendela
+                    Repeater {
+                        model: [
+                            [
+                                { g: 0xF0D8, t: "Melayang", c: "exec /usr/local/bin/miko-float" },
+                                { g: 0xF0650, t: "Penuh", c: "fullscreen toggle" },
+                                { g: 0xF0156, t: "Tutup", c: "kill" }
+                            ],
+                            [
+                                { g: 0xF0A68, t: "Kiri", c: "focus left" },
+                                { g: 0xF0A69, t: "Atas", c: "focus up" },
+                                { g: 0xF0A6A, t: "Bawah", c: "focus down" }
+                            ],
+                            [
+                                { g: 0xF0009, t: "Bagi kiri", c: "split h" },
+                                { g: 0xF0008, t: "Bagi atas", c: "split v" },
+                                { g: 0xF01B5, t: "Kanan", c: "focus right" }
+                            ]
+                        ]
+
+                        delegate: Row {
+                            id: shrtRow
+                            required property var modelData
+                            x: 12
+                            spacing: 6
+
+                            Repeater {
+                                model: shrtRow.modelData
+
+                                delegate: Rectangle {
+                                    id: actBtn
+                                    required property var modelData
+                                    width: 100
+                                    height: 40
+                                    radius: 8
+                                    color: actArea.containsMouse ? "#26263a" : "#1f1f28"
+
+                                    Column {
+                                        anchors.centerIn: parent
+                                        spacing: 1
+
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: String.fromCodePoint(actBtn.modelData.g)
+                                            color: actBtn.modelData.t === "Tutup" ? "#c34043" : "#7e9cd8"
+                                            font.family: root.mono
+                                            font.pixelSize: 13
+                                        }
+
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: actBtn.modelData.t
+                                            color: actBtn.modelData.t === "Tutup" ? "#c34043" : "#dcd7ba"
+                                            font.family: root.mono
+                                            font.pixelSize: 10
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: actArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        onClicked: {
+                                            Quickshell.execDetached(["swaymsg", actBtn.modelData.c]);
+                                            root.popover = "";
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---------- menu power (tombol power ditahan 2,5 detik) ----------
             Rectangle {
                 id: powerCard
@@ -1024,6 +1193,13 @@ ShellRoot {
         function open(): void { root.popover = "power" }
         function close(): void { root.popover = "" }
         function toggle(): void { root.popover = root.popover === "power" ? "" : "power" }
+    }
+
+    IpcHandler {
+        target: "shrt"
+        function open(): void { root.popover = "shrt" }
+        function close(): void { root.popover = "" }
+        function toggle(): void { root.popover = root.popover === "shrt" ? "" : "shrt" }
     }
 
     IpcHandler {

@@ -390,3 +390,17 @@ macOS) - itu dibuang: sway sudah punya, dan overlay buatan sendiri menambah satu
 permukaan per jendela plus polling `swaymsg -t get_tree` tiap 700 ms yang tidak
 perlu. `default_border pixel 6` yang sempat dipakai untuk mempermudah resize
 sentuh juga dikembalikan ke 2 atas permintaan.
+
+## Modal pintasan (bar)
+
+Keyboard layar dipakai sesekali, jadi aksi yang biasanya butuh `$mod+...`
+dipindah ke kartu "Pintasan" (tombol petir di bar, popover `shrt`):
+
+- lima tombol workspace -> `swaymsg workspace number N`
+- Melayang -> `miko-float`, Penuh -> `fullscreen toggle`, Tutup -> `kill`
+- Kiri/Atas/Bawah/Kanan -> `focus <arah>`
+- Bagi kiri/atas -> `split h`/`split v`
+
+Title bar sway tidak punya tombol: dekorasi itu digambar sway sendiri dan tidak
+ada API untuk menaruh tombol di dalamnya. Karena itu tombol tutup/melayang/penuh
+ditaruh di kartu Pintasan, bukan di kepala jendela.
