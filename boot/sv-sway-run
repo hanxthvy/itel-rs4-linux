@@ -1,0 +1,19 @@
+#!/bin/sh
+# runit service: /etc/sv/sway/run  (symlink into /var/service/sway to enable)
+exec 2>&1
+
+# sway aborts with "XDG_RUNTIME_DIR is not set" and there is no login session
+# to make one for us, so create it here.
+mkdir -p /run/user/0
+chmod 700 /run/user/0
+
+# HOME is NOT set in the runit environment: without it sway falls back to
+# /etc/sway/config (whose $term is foot) and silently ignores ~/.config/sway.
+export HOME=/root
+export XDG_RUNTIME_DIR=/run/user/0
+
+# Panfrost via Mesa GLES; the console (fbcon) holds DRM master until sway
+# asks for it, which it does on its own.
+export WLR_RENDERER=gles2
+
+exec sway

@@ -62,3 +62,19 @@ bus"), which needs a dbus user session - harmless without one.
 
 Hardware video decode, audio, rotation and sensors are all separate drivers.
 Touch, display, GPU and keyboard-free input work.
+
+## Autostart (runit)
+
+`boot/sv-sway-run` is installed as /etc/sv/sway/run and symlinked into
+/var/service. Two environment facts make it work, and both are silent
+failures without them:
+
+- `XDG_RUNTIME_DIR` must exist and be 0700, or sway aborts on startup.
+- `HOME` is not set in the runit environment. Without it sway ignores
+  `~/.config/sway/config` and reads `/etc/sway/config`, whose `$term` is
+  `foot`, so `exec alacritty` in the user config never runs and no terminal
+  appears. Setting HOME=/root is the fix; an absolute path to the binary is
+  not enough.
+
+Verified after a cold boot: sway supervised from pid start, DSI-1 at 360x806,
+alacritty window present without anyone logging in.
