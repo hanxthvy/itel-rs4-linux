@@ -311,3 +311,13 @@ With that up, `apk` works with 28k packages directly from Alpine's CDN, and
   SoC patch series and the LK handoff trick are theirs.
 - MediaTek DRM/DSI support in the upstream kernel.
 - The pmOS wiki on MT6789 for the current limits of the platform.
+
+## Status
+
+Boots Void Linux natively from the internal UFS (no Android, no container):
+8 cores, 6.6 GB RAM, WiFi, Bluetooth bring-up, DSI panel with backlight, power
+key, and the FT8057S touchscreen (polled, no interrupt). Panfrost drives the
+Mali-G57 MC2, so `sway` renders on the panel with `alacritty` in it - see
+`notes/desktop-sway.md`.
+
+What is still missing: hardware video decode, audio, rotation, sensors.
