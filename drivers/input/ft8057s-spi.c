@@ -82,9 +82,9 @@ static int hold_secs;
 /* trace=1: on every touch IRQ dump the whole 256 byte register window, so a
  * finger-on/off pair can be diffed instead of guessing addresses. */
 static int trace_mode;
-static int poll_ms = 20;
+static int poll_ms = 8;
 static int poll_secs = 12;
-static int poll_touch;
+static int poll_touch = 1;
 static char *fw_name = "focaltech/ft8057s_dpt_fw.bin";
 module_param_named(mode, spi_mode_param, int, 0444);
 module_param_named(speed, spi_speed_param, int, 0444);

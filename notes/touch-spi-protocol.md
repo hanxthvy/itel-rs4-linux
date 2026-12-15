@@ -58,3 +58,39 @@ dropped and the input slots are never cleared. The vendor loop does not gate
 on the count at all -- it walks the points, uses the id nibble to stop, and
 lets the flag decide down/up. Fix that before anything else next session; it
 is likely the whole remaining distance.
+
+## Resolution (verified on device)
+
+The whole thing came down to two things.
+
+**Read the report 32 bytes long.** 62 bytes is the vendor's "mode 2" size and
+the firmware answers `90 ff ff ...` for it. At 32 bytes the same command at
+addr 0x01 returns a live point:
+
+    90 01 81 98 04 36 2b 48 ...
+      |  |  |  |  |  |  |  |__ pressure
+      |  |  |  |  |  |  |_____ yl
+      |  |  |  |  |  |________ id|yh
+      |  |  |  |  |___________ xl
+      |  |  |  |______________ flag|xh
+      |  |  |_________________ (second point...)
+      |  |____________________ count nibble
+      |_______________________ status
+
+**Do not gate the parse on the count.** A release is reported as a single
+point with the count nibble at zero, so `i < n` drops every UP and the slots
+stay down forever. Walk the points, stop on the id nibble, and let the flag
+decide: 0 = down, 1 = up, 2 = contact.
+
+Verified: three taps give tracking ids 0,1,2 with coordinates, pressure and
+BTN_TOUCH cycling cleanly; a corner-to-corner drag on the 720x1612 panel gives
+x 28..675, y 22..1579, so the firmware speaks panel pixels and the absolute
+axes end at 719/1611 (the vendor's 5759x12895 display-coords only shrinks the
+usable area).
+
+The report arrives without any interrupt: the EINT (mt-eint 9) arms
+intermittently and then stays silent, so the driver polls the report register
+every 8 ms. `poll=0` restores the interrupt path.
+
+Boot: the module ships in the initramfs as `/ko/touch.ko` and `void-init`
+loads `spi-mt65xx` then `touch`. No rc.local needed, and it survives a reboot.
