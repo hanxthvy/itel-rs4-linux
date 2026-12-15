@@ -30,13 +30,26 @@ restart_shell() {
 
 case "${1:-}" in
 phone)
-	write_conf 0
+	# Baris assign: jendela baru langsung pindah ke workspace "app"; layar
+	# utama ponsel = workspace "hp" yang selalu kosong.
+	cat > "$CONF" <<'CONF'
+output DSI-1 transform 0
+# jendela baru pindah ke workspace "app" lalu layar ikut pindah ke sana
+for_window [app_id=".*"] move container to workspace app, workspace app
+for_window [class=".*"] move container to workspace app, workspace app
+workspace app layout tabbed
+CONF
 	swaymsg reload >/dev/null 2>&1
+	# tabbed biar dua aplikasi tidak berbagi layar 360 px
+	swaymsg workspace app >/dev/null 2>&1
+	swaymsg layout tabbed >/dev/null 2>&1
+	swaymsg workspace hp >/dev/null 2>&1
 	restart_shell miko-phone
 	;;
 desktop|"")
 	write_conf 90
 	swaymsg reload >/dev/null 2>&1
+	swaymsg workspace number 1 >/dev/null 2>&1
 	restart_shell mikobar
 	;;
 *)

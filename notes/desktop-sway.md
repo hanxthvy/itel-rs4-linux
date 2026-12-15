@@ -629,3 +629,31 @@ Catatan lapisan layer-shell: urutan pemanggilan di file QML menentukan
 tumpukan di layer yang sama. Laci (drawer) dan quick settings dua-duanya
 WlrLayer.Overlay, jadi blok drawer harus ditulis SEBELUM blok QS; kalau
 terbalik, laci menutupi lembar quick settings.
+
+### Workspace ponsel: hp dan app
+
+`miko-mode phone` menulis ke mode.conf:
+
+    output DSI-1 transform 0
+    for_window [app_id=".*"] move container to workspace app, workspace app
+    for_window [class=".*"] move container to workspace app, workspace app
+    workspace app layout tabbed
+
+Kerjanya: layar utama = workspace "hp" (selalu kosong), aplikasi = workspace
+"app" (tabbed). Jendela baru langsung pindah ke app dan fokus ikut pindah,
+jadi layar utama tidak pernah tertutup jendela. `miko-mode desktop` kembali ke
+workspace 1 + transform 90.
+
+Navigation bar (44 px, tombol 92x44):
+
+- back  : tutup laci/QS dulu kalau terbuka; kalau tidak, `swaymsg kill` tutup
+          jendela terfokus; di layar utama diam saja
+- home  : `swaymsg workspace hp` (aplikasi tetap hidup di app)
+- recents: `swaymsg workspace back_and_forth` (hp <-> app)
+
+Shell memantau workspace fokus (poll `swaymsg -t get_workspaces` tiap 700 ms)
+lewat IPC `quickshell -c miko-phone ipc call phone ws`; layar utama cuma
+tampil kalau workspace fokus = "hp".
+
+Catatan: `assign [app_id=".*"] app` cuma memindahkan jendela tanpa memindah
+fokus, jadi pakai `for_window ... move container to workspace app, workspace app`.

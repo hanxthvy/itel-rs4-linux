@@ -74,8 +74,35 @@ ShellRoot {
     property bool qsOpen: false
     // Laci aplikasi = layar utama. Ditampilkan di layer Overlay dan memakai
     // mask supaya bisa muncul di atas jendela aplikasi yang sedang terbuka.
-    property bool homeOpen: true
     property bool drawerOpen: false
+    // Workspace yang sedang fokus di sway. Layar utama ponsel = workspace "hp"
+    // (selalu kosong), aplikasi = workspace "app" (lihat miko-mode).
+    property string focusedWs: ""
+
+    Process {
+        id: wsProc
+        command: ["/usr/bin/swaymsg", "-t", "get_workspaces"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const arr = JSON.parse(text);
+                    for (let i = 0; i < arr.length; i++)
+                        if (arr[i].focused) { root.focusedWs = arr[i].name; break; }
+                } catch (e) {}
+            }
+        }
+    }
+    Timer {
+        interval: 700
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!wsProc.running) wsProc.running = true
+    }
+
+    function sway(args) {
+        Quickshell.execDetached(["/usr/bin/swaymsg"].concat(args));
+    }
     property bool wlanOff: false
     property int bright: 0
 
@@ -249,7 +276,7 @@ ShellRoot {
             implicitHeight: modelData ? modelData.height : 0
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
-            visible: root.homeOpen && !root.drawerOpen
+            visible: root.focusedWs === "hp" && !root.drawerOpen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "miko-phone-home"
 
@@ -359,7 +386,6 @@ ShellRoot {
                                 anchors.fill: parent
                                 onClicked: {
                                     root.drawerOpen = false;
-                                    root.homeOpen = false;
                                     cell.modelData.entry.execute();
                                 }
                             }
@@ -635,10 +661,12 @@ ShellRoot {
     }
 
     // ---------- navigation bar (3 tombol) ----------
-    // back : tutup jendela terfokus (keluar dari aplikasi); kalau laci sedang
-    //        terbuka, tutup laci dulu
-    // home : buka/tutup laci aplikasi
-    // recents: lompat ke workspace sebelumnya (workspace back_and_forth)
+    //   back    : tutup laci/QS kalau terbuka; kalau tidak, tutup jendela
+    //             terfokus (swaymsg kill). Di layar utama tidak melakukan apa-apa
+    //   home    : kembali ke layar utama = workspace "hp"
+    //             (aplikasi tetap hidup di workspace "app")
+    //   recents : tukar antara workspace sekarang dan sebelumnya
+    //             (back_and_forth -> layar utama <-> aplikasi)
     Variants {
         model: Quickshell.screens
         delegate: PanelWindow {
@@ -658,52 +686,82 @@ ShellRoot {
 
             Row {
                 anchors.centerIn: parent
-                spacing: 70
+                spacing: 18
 
-                Text {
-                    text: "\u25c0"
-                    color: root.fg
-                    font.family: root.mono
-                    font.pixelSize: 16
+                Rectangle {
+                    width: 92
+                    height: 44
+                    radius: 10
+                    color: backArea.pressed ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u25c0"
+                        color: root.fg
+                        font.family: root.mono
+                        font.pixelSize: 17
+                    }
+
                     MouseArea {
+                        id: backArea
                         anchors.fill: parent
                         onClicked: {
                             if (root.drawerOpen) {
                                 root.drawerOpen = false;
                             } else if (root.qsOpen) {
                                 root.qsOpen = false;
-                            } else if (!root.homeOpen) {
-                                Quickshell.execDetached(["swaymsg", "kill"]);
+                            } else if (root.focusedWs !== "hp") {
+                                root.sway(["kill"]);
                             }
                         }
                     }
                 }
 
-                Text {
-                    text: "\u25cb"
-                    color: root.fg
-                    font.family: root.mono
-                    font.pixelSize: 20
+                Rectangle {
+                    width: 92
+                    height: 44
+                    radius: 10
+                    color: homeArea.pressed ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u25cb"
+                        color: root.fg
+                        font.family: root.mono
+                        font.pixelSize: 21
+                    }
+
                     MouseArea {
+                        id: homeArea
                         anchors.fill: parent
                         onClicked: {
                             root.qsOpen = false;
                             root.drawerOpen = false;
-                            root.homeOpen = true;
+                            root.sway(["workspace", "hp"]);
                         }
                     }
                 }
 
-                Text {
-                    text: "\u25a1"
-                    color: root.fg
-                    font.family: root.mono
-                    font.pixelSize: 18
+                Rectangle {
+                    width: 92
+                    height: 44
+                    radius: 10
+                    color: recArea.pressed ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u25a1"
+                        color: root.fg
+                        font.family: root.mono
+                        font.pixelSize: 19
+                    }
+
                     MouseArea {
+                        id: recArea
                         anchors.fill: parent
                         onClicked: {
-                            root.homeOpen = false;
-                            Quickshell.execDetached(["swaymsg", "workspace", "back_and_forth"]);
+                            root.drawerOpen = false;
+                            root.sway(["workspace", "back_and_forth"]);
                         }
                     }
                 }
@@ -719,6 +777,7 @@ ShellRoot {
         function notifCount(): int { return root.notifs.length }
         function lastNotif(): string { return root.lastNotif }
         function drawer(): void { root.drawerOpen = !root.drawerOpen }
-        function home(): void { root.drawerOpen = false; root.qsOpen = false; root.homeOpen = true }
+        function home(): void { root.drawerOpen = false; root.qsOpen = false; root.sway(["workspace", "hp"]) }
+        function ws(): string { return root.focusedWs }
     }
 }
