@@ -16,4 +16,9 @@ export XDG_RUNTIME_DIR=/run/user/0
 # asks for it, which it does on its own.
 export WLR_RENDERER=gles2
 
+# runit memberi PATH /command:/usr/bin:/sbin:/bin, tanpa /usr/local/bin. Bar
+# dan semua yang dijalankan dari sway mencari mikowifi, batt, dan skrip lain
+# di sana, jadi PATH-nya dilengkapi di sini (bukan di tiap pemanggil).
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin
+
 exec sway

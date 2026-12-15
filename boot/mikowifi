@@ -1,0 +1,106 @@
+#!/bin/sh
+# mikowifi - backend wifi untuk panel mikobar di HP.
+#
+# Versi laptop ditulis pakai python3; di rootfs ini python3 tidak dipasang dan
+# mengunduhnya cuma untuk parsing teks tab jelas tidak sepadan, jadi ini
+# ditulis ulang dengan awk. Perintah dan keluarannya sama persis:
+#
+#   mikowifi list          -> JSON: [{"ssid","signal","secured","known","connected"}]
+#   mikowifi current       -> SSID yang tersambung (kosong kalau tidak ada)
+#   mikowifi connect SSID  -> pilih profil tersimpan
+#   mikowifi connect-psk SSID PSK -> AP baru, simpan profil, sambung
+#   mikowifi disconnect    -> putus
+IF=wlan0
+KN=$(mktemp) || exit 1
+trap 'rm -f "$KN"' EXIT INT TERM
+
+W() { wpa_cli -i "$IF" -p /run/wpa_supplicant "$@" 2>/dev/null; }
+
+# SSID yang benar-benar tersambung dibaca dari kernel: wpa_supplicant bisa
+# melaporkan SCANNING tanpa ssid walau link-nya hidup (dua instance daemon).
+current_ssid() {
+    s=$(iw dev "$IF" link 2>/dev/null | sed -n 's/^[[:space:]]*SSID: //p' | head -1)
+    [ -n "$s" ] && { printf '%s' "$s"; return 0; }
+    W status | sed -n 's/^ssid=//p' | head -1
+}
+
+cmd_list() {
+    W scan >/dev/null 2>&1
+    cur=$(current_ssid)
+    W list_networks | awk -F'\t' '$1 ~ /^[0-9]+$/ {print $2}' > "$KN"
+    W scan_results | awk -F'\t' -v cur="$cur" -v kn="$KN" '
+        function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
+        BEGIN {
+            while ((getline l < kn) > 0) if (l != "") known[l] = 1
+            close(kn)
+            n = 0
+        }
+        $1 == "bssid" { next }
+        NF >= 5 {
+            ssid = $5; sig = $3 + 0; flags = $4
+            if (ssid == "") next
+            sec = (flags ~ /WPA|WEP|SAE|EAP/) ? 1 : 0
+            if (!(ssid in seen) || sig > best[ssid]) { seen[ssid] = 1; best[ssid] = sig; secs[ssid] = sec }
+        }
+        END {
+            for (k in seen) { n++; name[n] = k }
+            # urut: tersambung dulu, lalu yang profilnya sudah ada, lalu sinyal
+            for (i = 2; i <= n; i++) {
+                v = name[i]
+                j = i - 1
+                while (j >= 1 && rank(name[j]) < rank(v)) { name[j+1] = name[j]; j-- }
+                name[j+1] = v
+            }
+            printf "["
+            for (i = 1; i <= n; i++) {
+                k = name[i]
+                if (i > 1) printf ","
+                printf "{\"ssid\":\"%s\",\"signal\":%d,\"secured\":%s,\"known\":%s,\"connected\":%s}", \
+                    esc(k), best[k], (secs[k] ? "true" : "false"), \
+                    ((k in known) ? "true" : "false"), (k == cur ? "true" : "false")
+            }
+            printf "]\n"
+        }
+        function rank(s) {
+            r = 0
+            if (s in known) r += 100
+            if (s == cur) r += 1000
+            return r * 1000 + best[s]
+        }
+    '
+}
+
+case "$1" in
+list) cmd_list ;;
+current) current_ssid; echo ;;
+disconnect) W disconnect >/dev/null; echo ok ;;
+connect)
+    [ -z "$2" ] && { echo "error: butuh SSID"; exit 1; }
+    nid=$(W list_networks | awk -F'\t' -v s="$2" '$2 == s {print $1; exit}')
+    [ -z "$nid" ] && { echo "error: profil tidak tersimpan, butuh password"; exit 1; }
+    W select_network "$nid" >/dev/null
+    W enable_network "$nid" >/dev/null
+    dhcpcd -n "$IF" >/dev/null 2>&1
+    echo ok ;;
+connect-psk)
+    [ -z "$2" ] && { echo "error: butuh SSID"; exit 1; }
+    nid=$(W list_networks | awk -F'\t' -v s="$2" '$2 == s {print $1; exit}')
+    if [ -z "$nid" ]; then
+        nid=$(W add_network | tail -1 | tr -dc '0-9')
+        [ -z "$nid" ] && { echo "error: gagal add_network"; exit 1; }
+        W set_network "$nid" ssid "\"$2\"" >/dev/null
+        if [ -n "$3" ]; then
+            W set_network "$nid" psk "\"$3\"" >/dev/null
+        else
+            W set_network "$nid" key_mgmt NONE >/dev/null
+        fi
+    fi
+    W select_network "$nid" >/dev/null
+    W enable_network "$nid" >/dev/null
+    W save_config >/dev/null
+    dhcpcd -n "$IF" >/dev/null 2>&1
+    echo ok ;;
+*)
+    sed -n '2,15p' "$0"
+    exit 2 ;;
+esac

@@ -73,6 +73,138 @@ ShellRoot {
         onTriggered: if (!battProc.running) battProc.running = true
     }
 
+    // ---------- wifi ----------
+    // Backend: /usr/local/bin/mikowifi (wpa_supplicant + dhcpcd, bukan
+    // NetworkManager, sama seperti laptop). Bar cuma menampilkan status; daftar
+    // AP, sambung, dan input password ada di kartu modal.
+    property var netList: []
+    property string netKey: ""
+    property string pskTarget: ""
+    property string pskText: ""
+    readonly property string currentSsid: curOut.text.trim()
+
+    Process {
+        id: wifiScanProc
+        command: ["/usr/local/bin/mikowifi", "list"]
+        stdout: StdioCollector {
+            id: wifiScanOut
+            onStreamFinished: root.ingestWifi(wifiScanOut.text)
+        }
+    }
+
+    Process {
+        id: wifiActProc
+        command: ["true"]
+        stdout: StdioCollector {
+            id: wifiActOut
+            onStreamFinished: root.scheduleRescan(700)
+        }
+    }
+
+    Process {
+        id: curProc
+        command: ["/usr/local/bin/mikowifi", "current"]
+        stdout: StdioCollector {
+            id: curOut
+        }
+    }
+
+    Timer {
+        interval: 10000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!curProc.running) curProc.running = true
+    }
+
+    Timer {
+        id: rescanTimer
+        interval: 400
+        onTriggered: if (root.popover === "net") wifiScanProc.running = true
+    }
+
+    // selama kartu wifi terbuka, daftar AP di-refresh sendiri
+    Timer {
+        running: root.popover === "net"
+        interval: 4000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!wifiScanProc.running) wifiScanProc.running = true
+    }
+
+    onPopoverChanged: {
+        if (root.popover === "net")
+            wifiScanProc.running = true;
+        else {
+            root.pskTarget = "";
+            root.pskText = "";
+        }
+    }
+
+    function scheduleRescan(delay) {
+        rescanTimer.interval = delay;
+        rescanTimer.restart();
+    }
+
+    function ingestWifi(txt) {
+        if (!txt || txt.trim() === "")
+            return;
+        let arr;
+        try {
+            arr = JSON.parse(txt);
+        } catch (e) {
+            return;
+        }
+        const out = [];
+        for (let i = 0; i < arr.length; i++) {
+            const n = arr[i];
+            if (!n.ssid)
+                continue;
+            const pct = Math.max(0, Math.min(100, Math.round((n.signal + 90) / 50 * 100)));
+            out.push({
+                ssid: n.ssid,
+                strength: pct,
+                known: !!n.known,
+                secured: !!n.secured,
+                connected: !!n.connected,
+                strengthIcon: String.fromCodePoint(pct >= 80 ? 0xF0928 : pct >= 60 ? 0xF0925 : pct >= 40 ? 0xF0922 : pct >= 20 ? 0xF091F : 0xF092F)
+            });
+        }
+        const key = JSON.stringify(out.map(function (e) {
+            return [e.ssid, e.connected, e.known, Math.round(e.strength / 10)];
+        }));
+        if (key !== root.netKey) {
+            root.netKey = key;
+            root.netList = out;
+        }
+    }
+
+    function runWifi(args, delay) {
+        wifiActProc.command = ["/usr/local/bin/mikowifi"].concat(args);
+        wifiActProc.running = true;
+        root.scheduleRescan(delay === undefined ? 1200 : delay);
+    }
+
+    function pickNet(e) {
+        if (e.connected)
+            runWifi(["disconnect"], 1500);
+        else if (e.known)
+            runWifi(["connect", e.ssid], 2500);
+        else if (e.secured) {
+            root.pskTarget = e.ssid;
+            root.pskText = "";
+        } else
+            runWifi(["connect-psk", e.ssid, ""], 2500);
+    }
+
+    function submitPsk() {
+        if (!root.pskTarget)
+            return;
+        runWifi(["connect-psk", root.pskTarget, root.pskText], 3000);
+        root.pskTarget = "";
+        root.pskText = "";
+    }
+
     // ikon baterai Nerd Font sesuai tingkat
     function battIcon() {
         if (root.battPct >= 95) return String.fromCodePoint(0xF240);
@@ -218,6 +350,72 @@ ShellRoot {
     }
 
     // ---------- sel aplikasi (persis laptop) ----------
+    // Baris daftar AP di kartu wifi: ikon kekuatan sinyal, nama, gembok kalau
+    // profilnya belum tersimpan, centang kalau sedang tersambung.
+    component NetRow: Rectangle {
+        id: row
+        required property var entry
+        width: 276
+        height: 32
+        radius: 7
+        color: rowArea.containsMouse ? "#26263a" : "transparent"
+
+        Text {
+            id: rowGlyph
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            text: row.entry.strengthIcon
+            color: row.entry.connected ? "#7e9cd8" : "#dcd7ba"
+            font.family: root.mono
+            font.pixelSize: 14
+        }
+
+        Text {
+            anchors.left: rowGlyph.right
+            anchors.leftMargin: 10
+            anchors.right: rowTail.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: row.entry.ssid.trim()
+            color: row.entry.connected ? "#7e9cd8" : "#dcd7ba"
+            font.family: root.mono
+            font.pixelSize: 11
+            elide: Text.ElideRight
+        }
+
+        Row {
+            id: rowTail
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+
+            Text {
+                visible: row.entry.secured && !row.entry.known
+                text: String.fromCodePoint(0xF033E)
+                color: "#727169"
+                font.family: root.mono
+                font.pixelSize: 11
+            }
+
+            Text {
+                visible: row.entry.connected
+                text: String.fromCodePoint(0xF012C)
+                color: "#7e9cd8"
+                font.family: root.mono
+                font.pixelSize: 11
+            }
+        }
+
+        MouseArea {
+            id: rowArea
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: root.pickNet(row.entry)
+        }
+    }
+
     component AppCell: Item {
         id: cell
         required property var entry
@@ -331,6 +529,15 @@ ShellRoot {
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 0
+
+                NumText {
+                    label: String.fromCodePoint(0xF1EB)
+                    padRight: 16
+                    hoverable: true
+                    hoverOpacity: 0.7
+                    color: root.currentSsid === "" ? root.inact : root.fg
+                    actLeft: function () { root.popover = root.popover === "net" ? "" : "net"; }
+                }
 
                 NumText {
                     label: "\uf11c"
@@ -511,6 +718,145 @@ ShellRoot {
                     }
                 }
             }
+
+            // ---------- kartu wifi (modal dari ikon wifi di bar) ----------
+            Rectangle {
+                id: netCard
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 8
+                anchors.bottomMargin: root.barH + 6
+                width: root.popover === "net" ? 300 : 0
+                height: root.popover === "net" ? Math.round(popWindow.height * 0.5) : 0
+                radius: 12
+                color: "#16161d"
+                border.width: 1
+                border.color: "#2a2a37"
+                clip: true
+                opacity: root.popover === "net" ? 1 : 0
+                Behavior on width {
+                    SpringAnimation { spring: 3.5; damping: 0.3 }
+                }
+                Behavior on height {
+                    SpringAnimation { spring: 3.5; damping: 0.32 }
+                }
+                Behavior on opacity {
+                    NumberAnimation { duration: 130 }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                Column {
+                    width: parent.width
+                    y: 8
+                    spacing: 2
+
+                    Item {
+                        width: 300
+                        height: 24
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Wi-Fi"
+                            color: "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 13
+                        }
+
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 190
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                            text: root.currentSsid === "" ? "tidak tersambung" : root.currentSsid.trim()
+                            color: root.currentSsid === "" ? "#727169" : "#7e9cd8"
+                            font.family: root.mono
+                            font.pixelSize: 11
+                        }
+                    }
+
+                    Rectangle {
+                        width: 276
+                        height: 1
+                        x: 12
+                        color: "#2a2a37"
+                    }
+
+                    Text {
+                        visible: root.netList.length === 0
+                        width: 300
+                        height: 32
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: "Mencari jaringan..."
+                        color: "#727169"
+                        font.family: root.mono
+                        font.pixelSize: 11
+                    }
+
+                    ListView {
+                        width: 300
+                        height: Math.min(root.netList.length, 3) * 32
+                        clip: true
+                        model: root.netList
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        delegate: NetRow {
+                            required property var modelData
+                            x: 12
+                            entry: modelData
+                        }
+                    }
+
+                    // input password untuk AP yang profilnya belum tersimpan;
+                    // diketik lewat keyboard layar (permukaan popover sudah
+                    // Exclusive keyboardFocus selama popover terbuka)
+                    Rectangle {
+                        width: 276
+                        height: root.pskTarget !== "" ? 34 : 0
+                        x: 12
+                        radius: 7
+                        color: "#1f1f28"
+                        clip: true
+                        visible: height > 0.5
+
+                        TextInput {
+                            id: pskInput
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 11
+                            echoMode: TextInput.Password
+                            focus: root.pskTarget !== ""
+                            text: root.pskText
+                            onTextEdited: root.pskText = text
+                            onAccepted: root.submitPsk()
+
+                            Text {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                visible: pskInput.text.length === 0
+                                text: "Password " + root.pskTarget.trim()
+                                color: "#727169"
+                                font.family: root.mono
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+            }
+
         }
     }
 
@@ -520,5 +866,12 @@ ShellRoot {
         function open(): void { root.popover = "apps" }
         function close(): void { root.popover = "" }
         function toggle(): void { root.popover = root.popover === "apps" ? "" : "apps" }
+    }
+
+    IpcHandler {
+        target: "wifi"
+        function open(): void { root.popover = "net" }
+        function close(): void { root.popover = "" }
+        function toggle(): void { root.popover = root.popover === "net" ? "" : "net" }
     }
 }

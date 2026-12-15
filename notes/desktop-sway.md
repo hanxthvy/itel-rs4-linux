@@ -184,3 +184,31 @@ Yang dibuang hanya yang tidak ada di HP: kipas ThinkPad, `niri-now`,
 Pasang: `xbps-install -Sy zsh zsh-autosuggestions zsh-syntax-highlighting vim`
 lalu `chsh -s /usr/bin/zsh root`. Alacritty mengambil `$SHELL` dari passwd, jadi
 tidak perlu set apa pun di config terminalnya.
+
+## Kartu Wi-Fi (modal, seperti laptop)
+
+Ikon wifi di bar membuka kartu modal di kanan atas bar: SSID yang tersambung di
+header, daftar AP dengan ikon kekuatan sinyal, gembok untuk yang profilnya belum
+tersimpan, centang untuk yang aktif, dan kolom password kalau AP-nya baru.
+Menyentuh baris yang sedang tersambung akan memutus koneksi, baris lain
+menyambung (profil tersimpan) atau meminta password.
+
+Backendnya `boot/mikowifi` -> `/usr/local/bin/mikowifi`, perintah dan keluaran
+sama dengan versi laptop (`list` JSON, `current`, `connect`, `connect-psk`,
+`disconnect`) tetapi ditulis ulang dengan awk: rootfs ini tidak punya python3
+dan menambahkannya hanya untuk mem-parsing teks tab tidak sepadan. Interface-nya
+`wlan0`, socket kontrol `/run/wpa_supplicant`, DHCP lewat `dhcpcd -n`.
+
+Dua jebakan yang bikin kartunya kosong walau skripnya benar:
+
+- **PATH runit tidak punya `/usr/local/bin`** (`/command:/usr/bin:/sbin:/bin`),
+  jadi `Process` dengan `command: ["mikowifi", ...]` gagal start tanpa pesan
+  apa pun di log. Dipakai path absolut di QML, dan `/etc/sv/sway/run` sekarang
+  juga mengekspor PATH yang lengkap untuk shell dan aplikasi lain.
+- SSID yang benar-benar tersambung dibaca dari `iw dev wlan0 link`, bukan
+  `wpa_cli status`: kalau ada dua instance wpa_supplicant (runit + D-Bus),
+  yang memegang socket bisa melaporkan SCANNING tanpa `ssid=` padahal link-nya
+  hidup.
+
+Password diketik dari keyboard layar (wvkbd) karena permukaan popover sudah
+`Exclusive` keyboardFocus selama popover terbuka.
