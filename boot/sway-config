@@ -166,5 +166,9 @@ input type:keyboard {
 }
 
 ### Window rules
+# Aplikasi ber-CSD (Alacritty, Firefox) menggambar kepala sendiri, dan kepala
+# itu hanya menanggapi drag mouse, bukan sentuhan. Paksa title bar sway supaya
+# warnanya seragam dengan tema.
+for_window [app_id="Alacritty"] border normal 2
+for_window [app_id="firefox"] border normal 2
 for_window [app_id="fuzzel"] floating enable
-for_window [app_id="Alacritty"] border pixel 2

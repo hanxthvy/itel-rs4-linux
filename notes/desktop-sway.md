@@ -349,7 +349,13 @@ hilang dan karakter multibyte tampil benar (`locale` menunjukkan en_US.UTF-8).
 
 Sway sudah bisa menggambar title bar sendiri: `default_floating_border normal`.
 Config ini sempat mematikannya dengan `pixel`, jadi jendela melayang tampak tanpa
-kepala dan tidak bisa diseret. Sekarang `default_floating_border normal 2` -
+kepala dan tidak bisa diseret. Selain itu ada `for_window [app_id="Alacritty"]
+border pixel 2` yang menimpanya lagi per aplikasi, jadi aturan itu dihapus.
+
+Alacritty dan Firefox sebenarnya memakai CSD (menggambar kepala sendiri), dan
+kepala CSD itu hanya menanggapi drag mouse, bukan sentuhan - itu sebabnya jari
+yang menahan dan menggeser kepala Firefox tidak memindahkan jendelanya.
+Keduanya dipaksa `border normal 2` supaya memakai title bar sway yang seragam. Sekarang `default_floating_border normal 2` -
 title bar muncul, bisa diseret untuk memindahkan jendela, dan tebal tepinya
 tetap 2 px seperti semula. Jendela tiling tetap `default_border pixel 2`.
 
