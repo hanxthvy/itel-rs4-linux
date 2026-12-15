@@ -28,7 +28,7 @@ cmd_list() {
     W scan >/dev/null 2>&1
     cur=$(current_ssid)
     W list_networks | awk -F'\t' '$1 ~ /^[0-9]+$/ {print $2}' > "$KN"
-    W scan_results | awk -F'\t' -v cur="$cur" -v kn="$KN" -v out="${1:-json}" '
+    W scan_results | awk -F'\t' -v cur="$cur" -v kn="$KN" '
         function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s }
         BEGIN {
             while ((getline l < kn) > 0) if (l != "") known[l] = 1
@@ -51,13 +51,6 @@ cmd_list() {
                 while (j >= 1 && rank(name[j]) < rank(v)) { name[j+1] = name[j]; j-- }
                 name[j+1] = v
             }
-            if (out == "plain") {
-                for (i = 1; i <= n; i++) {
-                    k = name[i]
-                    printf "%s|%d|%d|%d|%d\n", k, best[k], secs[k], (k in known), (k == cur)
-                }
-                exit
-            }
             printf "["
             for (i = 1; i <= n; i++) {
                 k = name[i]
@@ -78,8 +71,7 @@ cmd_list() {
 }
 
 case "$1" in
-list) cmd_list json ;;
-list-plain) cmd_list plain ;;
+list) cmd_list ;;
 current) current_ssid; echo ;;
 disconnect) W disconnect >/dev/null; echo ok ;;
 connect)

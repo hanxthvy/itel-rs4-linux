@@ -138,6 +138,7 @@ ShellRoot {
         else {
             root.pskTarget = "";
             root.pskText = "";
+            action.run("pkill -x wvkbd-mobintl");
         }
     }
 
@@ -193,6 +194,8 @@ ShellRoot {
         else if (e.secured) {
             root.pskTarget = e.ssid;
             root.pskText = "";
+            // keyboard layar cuma untuk kolom password
+            action.run("pgrep -x wvkbd-mobintl >/dev/null || setsid wvkbd-mobintl -L 200 >/dev/null 2>&1 &");
         } else
             runWifi(["connect-psk", e.ssid, ""], 2500);
     }
@@ -203,6 +206,7 @@ ShellRoot {
         runWifi(["connect-psk", root.pskTarget, root.pskText], 3000);
         root.pskTarget = "";
         root.pskText = "";
+        action.run("pkill -x wvkbd-mobintl");
     }
 
     // ikon baterai Nerd Font sesuai tingkat
@@ -888,12 +892,194 @@ ShellRoot {
                             anchors.fill: parent
                             onClicked: {
                                 root.popover = "";
-                                Quickshell.execDetached(["alacritty", "-e", "/usr/local/bin/mikowifi-tui"]);
+                                root.popover = "netfull";
                             }
                         }
                     }
                 }
             }
+
+            // ---------- pengelola jaringan (footer "Kelola jaringan") ----------
+            // Bukan TUI: daftar AP yang bisa digeser dengan jari, tekan baris
+            // untuk menyambung. Keyboard layar hanya dipakai untuk password.
+            Rectangle {
+                id: netFullCard
+                anchors.centerIn: parent
+                width: root.popover === "netfull" ? Math.min(popWindow.width - 60, 520) : 0
+                height: root.popover === "netfull"
+                    ? Math.min(popWindow.height - root.barH - 20, 300)
+                    : 0
+                radius: 14
+                color: "#16161d"
+                border.width: 1
+                border.color: "#2a2a37"
+                clip: true
+                opacity: root.popover === "netfull" ? 1 : 0
+                Behavior on width {
+                    SpringAnimation { spring: 3.5; damping: 0.32 }
+                }
+                Behavior on height {
+                    SpringAnimation { spring: 3.5; damping: 0.34 }
+                }
+                Behavior on opacity {
+                    NumberAnimation { duration: 130 }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                Column {
+                    id: netFullBody
+                    width: parent.width
+                    y: 8
+                    spacing: 4
+
+                    Item {
+                        width: parent.width
+                        height: 28
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Jaringan"
+                            color: "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 14
+                        }
+
+                        Text {
+                            anchors.right: actions.left
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 240
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                            text: root.currentSsid === "" ? "tidak tersambung" : root.currentSsid.trim()
+                            color: root.currentSsid === "" ? "#727169" : "#7e9cd8"
+                            font.family: root.mono
+                            font.pixelSize: 11
+                        }
+
+                        Row {
+                            id: actions
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 14
+
+                            Text {
+                                text: String.fromCodePoint(0xF0450)
+                                color: actRescan.containsMouse ? "#dcd7ba" : "#727169"
+                                font.family: root.mono
+                                font.pixelSize: 13
+
+                                MouseArea {
+                                    id: actRescan
+                                    anchors.fill: parent
+                                    anchors.margins: -8
+                                    hoverEnabled: true
+                                    onClicked: if (!wifiScanProc.running) wifiScanProc.running = true
+                                }
+                            }
+
+                            Text {
+                                text: String.fromCodePoint(0xF0156)
+                                color: actClose.containsMouse ? "#c34043" : "#727169"
+                                font.family: root.mono
+                                font.pixelSize: 14
+
+                                MouseArea {
+                                    id: actClose
+                                    anchors.fill: parent
+                                    anchors.margins: -8
+                                    hoverEnabled: true
+                                    onClicked: root.popover = ""
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width - 24
+                        height: 1
+                        x: 12
+                        color: "#2a2a37"
+                    }
+
+                    Text {
+                        visible: root.netList.length === 0
+                        width: parent.width
+                        height: 40
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: "Mencari jaringan..."
+                        color: "#727169"
+                        font.family: root.mono
+                        font.pixelSize: 12
+                    }
+
+                    // daftar bisa digeser; tiap baris tinggi 34
+                    ListView {
+                        id: netFullList
+                        width: parent.width - 24
+                        x: 12
+                        height: Math.max(34, netFullCard.height - 8 - 28 - 4 - 1 - 4 - (root.pskTarget !== "" ? 40 : 0))
+                        clip: true
+                        model: root.netList
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickDeceleration: 2400
+
+                        delegate: NetRow {
+                            required property var modelData
+                            width: netFullList.width
+                            height: 34
+                            radius: 8
+                            entry: modelData
+                        }
+                    }
+
+                    // keyboard layar hanya untuk kolom ini
+                    Rectangle {
+                        width: parent.width - 24
+                        height: root.pskTarget !== "" ? 36 : 0
+                        x: 12
+                        radius: 8
+                        color: "#1f1f28"
+                        clip: true
+                        visible: height > 0.5
+
+                        TextInput {
+                            id: pskInputFull
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 12
+                            echoMode: TextInput.Password
+                            focus: root.pskTarget !== ""
+                            text: root.pskText
+                            onTextEdited: root.pskText = text
+                            onAccepted: root.submitPsk()
+
+                            Text {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                visible: pskInputFull.text.length === 0
+                                text: "Password " + root.pskTarget.trim()
+                                color: "#727169"
+                                font.family: root.mono
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+            }
+
 
         }
     }
@@ -904,6 +1090,14 @@ ShellRoot {
         function open(): void { root.popover = "apps" }
         function close(): void { root.popover = "" }
         function toggle(): void { root.popover = root.popover === "apps" ? "" : "apps" }
+    }
+
+    IpcHandler {
+        target: "netfull"
+        function toggle(): void {
+            root.popover = root.popover === "netfull" ? "" : "netfull";
+            if (root.popover === "netfull" && !wifiScanProc.running) wifiScanProc.running = true;
+        }
     }
 
     IpcHandler {
