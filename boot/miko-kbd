@@ -4,7 +4,13 @@
 # wvkbd tidak punya berkas konfigurasi: semuanya flag command line. Karena itu
 # setelannya dikumpulkan di sini, bukan disebar ke tiap pemanggil - tombol
 # keyboard di bar dan autostart sama-sama memanggil skrip ini.
+#
+# --non-exclusive: wvkbd normalnya meminta exclusive zone ke compositor, jadi
+# sway menyusutkan jendela supaya tidak tertutup dan ukuran jendela berubah tiap
+# keyboard muncul. Dengan flag ini keyboard melayang di atas jendela dan ukurannya
+# tidak tersentuh. (-O di wvkbd bukan overlay, itu cetak tombol yang tersentuh.)
 exec /usr/bin/wvkbd-mobintl \
+    --non-exclusive \
     -L 200 -R 6 \
     --fn "CaskaydiaCove Nerd Font 11" \
     --bg 16161d \

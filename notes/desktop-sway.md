@@ -391,6 +391,19 @@ permukaan per jendela plus polling `swaymsg -t get_tree` tiap 700 ms yang tidak
 perlu. `default_border pixel 6` yang sempat dipakai untuk mempermudah resize
 sentuh juga dikembalikan ke 2 atas permintaan.
 
+## Keyboard layar tidak lagi menyusutkan jendela
+
+wvkbd secara default meminta exclusive zone ke compositor, jadi setiap keyboard
+muncul sway menyusutkan jendela (329 -> 129 px) dan mengembalikannya saat
+keyboard ditutup. Diperbaiki dengan flag `--non-exclusive` di `miko-kbd`:
+keyboard melayang di atas jendela, ukurannya tidak tersentuh.
+
+Catatan: `-O` di wvkbd **bukan** overlay, itu opsi debug untuk mencetak tombol
+yang tersentuh. Flag yang benar adalah `--non-exclusive`.
+
+Diverifikasi dengan mengukur rect jendela sebelum/sesudah keyboard dibuka-tutup:
+329 -> 329 -> 329 (dulu 329 -> 129 -> 329).
+
 ## Bar tetap terlihat saat fullscreen
 
 Bar dulu `WlrLayer.Top`, dan jendela fullscreen digambar di atas layer itu -
