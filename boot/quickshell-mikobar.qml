@@ -82,34 +82,6 @@ ShellRoot {
         return String.fromCodePoint(0xF244);
     }
 
-    // ---------- workspace (laptop pakai hyprland, di sini sway) ----------
-    property var workspaces: [1]
-    property int focused: 1
-
-    Process {
-        id: wsProc
-        command: ["swaymsg", "-t", "get_workspaces"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const list = JSON.parse(text);
-                    root.workspaces = list.map(w => w.num);
-                    const f = list.find(w => w.focused);
-                    root.focused = f ? f.num : 1;
-                } catch (e) {
-                    root.workspaces = [1];
-                }
-            }
-        }
-    }
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!wsProc.running) wsProc.running = true
-    }
-
     // ---------- tombol bar ----------
     Process {
         id: action
@@ -317,7 +289,7 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "mikobar"
 
-            // kiri: logo omarchy, workspace, statistik
+            // kiri: logo omarchy (drawer), lalu baterai
             Row {
                 id: leftGroup
                 anchors.left: parent.left
@@ -335,28 +307,14 @@ ShellRoot {
                     actLeft: function () { root.popover = root.popover === "apps" ? "" : "apps" }
                 }
 
-                // workspace: titik, bisa disentuh (tidak ada keyboard di HP)
-                Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-
-                    Repeater {
-                        model: root.workspaces
-                        delegate: Rectangle {
-                            required property var modelData
-                            width: 10
-                            height: 10
-                            radius: 5
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: modelData === root.focused ? root.accent : root.inact
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                onClicked: action.run("swaymsg workspace number " + modelData)
-                            }
-                        }
-                    }
+                NumText {
+                    label: root.battIcon()
+                        + (root.battChg ? " " + String.fromCodePoint(0xF0E7) : "")
+                        + " " + root.battPct + "%"
+                    padRight: 16
+                    color: root.battPct <= 15 && !root.battChg ? "#c34043" : root.fg
                 }
+
 
                 Item {
                     width: 20
@@ -365,7 +323,7 @@ ShellRoot {
 
             }
 
-            // kanan: terminal, keyboard, wifi, jam
+            // kanan: keyboard layar, jam
             Row {
                 id: rightGroup
                 anchors.right: parent.right
@@ -381,14 +339,6 @@ ShellRoot {
                     actLeft: function () {
                         action.run("pkill -x wvkbd-mobintl || setsid wvkbd-mobintl -L 200 >/dev/null 2>&1 &");
                     }
-                }
-
-                NumText {
-                    label: root.battIcon()
-                        + (root.battChg ? " " + String.fromCodePoint(0xF0E7) : "")
-                        + " " + root.battPct + "%"
-                    padRight: 16
-                    color: root.battPct <= 15 && !root.battChg ? "#c34043" : root.fg
                 }
 
                 Text {
