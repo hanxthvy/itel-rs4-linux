@@ -307,3 +307,24 @@ fokus window), jadi mengetik password wifi tetap aman.
 Payload `["window::focus"]` ditolak swayfx dengan `success:false`; yang diterima
 hanya `["window"]`. Jangan pakai `pkill -f kbdhide` dari sesi SSH - pola itu
 cocok dengan command line SSH itu sendiri dan mematikan sesinya.
+
+## Repo paket: HP mandiri
+
+Awalnya HP memakai forwarder python di laptop (`/root/s666ln-work/voidproxy.py`,
+10.15.19.1:8010) karena rootfs baru tidak punya CA bundle untuk https. Sekarang
+`ca-certificates` sudah terpasang, jadi HP menembak repo langsung:
+
+    /etc/xbps.d/00-repository-main.conf
+    repository=https://repo-fastly.voidlinux.org/current/aarch64
+
+Hasil ukur: `xbps-install -Sy` turun dari 23-95 detik (lewat forwarder, tanpa
+cache) jadi ~2 detik. Mirror lain yang setara cepat: repo-default dan
+mirrors.dotsrc.org. Forwarder di laptop sudah dimatikan; tidak ada lagi
+ketergantungan ke laptop untuk urusan paket.
+
+Catatan saat menghitung kecepatan: `xbps-install -Sy` tidak mengunduh apa pun
+kalau `/var/db/xbps/aarch64-repodata` masih ada, jadi angka "0-2 detik" bisa
+menyesatkan. Hapus dulu berkas itu kalau memang mau mengukur. Repodata yang
+terpotong (unduhan putus) membuat xbps gagal dengan pesan menyesatkan
+"failed to open repository ... Invalid argument" — hapus cache-nya lalu sync
+ulang.
