@@ -317,7 +317,8 @@ With that up, `apk` works with 28k packages directly from Alpine's CDN, and
 Boots Void Linux natively from the internal UFS (no Android, no container):
 8 cores, 6.6 GB RAM, WiFi, Bluetooth bring-up, DSI panel with backlight, power
 key, and the FT8057S touchscreen (polled, no interrupt). Panfrost drives the
-Mali-G57 MC2, so `sway` renders on the panel with `alacritty` in it - see
+Mali-G57 MC2, so `swayfx` renders the laptop rice on the panel in landscape, with a
+quickshell bar, an on-demand on-screen keyboard and `alacritty` - see
 `notes/desktop-sway.md`.
 
 What is still missing: hardware video decode, audio, rotation, sensors.

@@ -78,3 +78,50 @@ failures without them:
 
 Verified after a cold boot: sway supervised from pid start, DSI-1 at 360x806,
 alacritty window present without anyone logging in.
+
+## Swayfx, landscape, dan bar quickshell
+
+Yang akhirnya dipakai di HP adalah **swayfx** (`xbps-install -Sy swayfx`,
+menggantikan paket sway; binary-nya tetap `/usr/bin/sway`, `sway --version`
+menjawab "swayfx version 0.6 (based on sway 1.12.0)"). Config-nya port utuh
+dari laptop `omarchy-void`: kanagawa, gaps, border, animasi
+`animation_duration_ms`, `blur`, `shadows`, `corner_radius`, `layer_effects`.
+Yang dibuang hanya yang tidak ada di mesin ini (islet, mako, swayosd, amoeba,
+chromium, code, yazi, hermes, portal pipewire) - dan `layer_effects` tinggal
+untuk `mikobar` dan `fuzzel`.
+
+Layar dipakai **landscape**:
+
+    output DSI-1 {
+        transform 90     # panelnya portrait 720x1612 -> logis 806x360 @ scale 2
+        scale 2
+        bg $bg solid_color
+    }
+
+`grim` mengonfirmasi hasilnya 1612x720 piksel. Kalau gambarnya terbalik, ganti
+`transform 90` jadi `270`.
+
+Bar-nya quickshell (`boot/quickshell-mikobar.qml` -> `~/.config/quickshell/mikobar/shell.qml`,
+dijalankan `quickshell -c mikobar -n -d`). Isinya disesuaikan: titik workspace
+yang bisa disentuh (dibaca dari `swaymsg -t get_workspaces` tiap detik), jam,
+`wlan up/down`, dan dua tombol: `>_` membuka alacritty, `kb` menyalakan atau
+mematikan wvkbd. Baterai tidak ada karena sgm41542 belum mendaftarkan
+power_supply.
+
+Tidak ada alacritty maupun wvkbd di autostart: keduanya dibuka dari bar, jadi
+layar bersih setelah boot (sudah dicek dengan grim + vision: kanagawa polos,
+bar bawah, satu titik workspace biru, "wlan up 23:52").
+
+### Jebakan
+
+- `pkill -f wvkbd-mobintl` **membunuh dirinya sendiri**: pola `-f` cocok dengan
+  command line `sh -c "pkill -f wvkbd-mobintl || ..."` yang menjalankannya,
+  jadi fallback `||` tidak pernah jalan dan keyboard tidak pernah muncul.
+  Pakai `pkill -x wvkbd-mobintl`. Ini juga menimpa sesi SSH yang menjalankan
+  perintah itu, yang terlihat seperti "perintahnya tidak melakukan apa-apa".
+- `wvkbd-mobintl` butuh `WAYLAND_DISPLAY` di environment. Dari dalam sway/bar
+  itu otomatis; dari SSH harus di-export sendiri, kalau tidak keyboardnya
+  gagal tanpa pesan.
+- `sway --validate` tidak bisa dipakai memeriksa config di mesin ini: ia
+  mencoba membuka seat dan kalah dari sway yang sedang jalan. Untuk validasi,
+  jalankan sesi sementara dengan `WLR_BACKENDS=headless`.
