@@ -1,0 +1,35 @@
+#!/bin/sh
+# miko-float: toggle floating; saat jadi melayang jendelanya dikecilkan dan
+# dipusatkan dulu.
+#
+# `floating toggle` saja menyisakan ukuran tilingnya, jadi di layar 806x360
+# hasilnya jendela "melayang" selebar layar yang tidak ada gunanya. Di sini
+# jendela melayang dibuat 80% x 70% layar lalu dipusatkan.
+#
+# Semua perintah menunjuk [con_id=N] jendela yang sama. Tanpa itu, `border` dan
+# `resize` menyasar "jendela terfokus" yang bisa berubah di tengah urutan, dan
+# hasilnya jendela malah balik jadi tiling.
+#
+# Hanya jendela melayang yang diberi title bar sway. Jendela tiling tetap tanpa
+# kepala; kalau tidak dipaksa begini, aplikasi ber-CSD seperti Alacritty dan
+# Firefox memakai kepalanya sendiri yang tidak menanggapi seretan jari.
+
+read -r id fl <<EOF
+$(swaymsg -t get_tree | jq -r 'first(.. | objects | select(.focused == true and .app_id != null)) | "\(.id) \(.floating)"')
+EOF
+
+[ -z "$id" ] && exit 0
+
+if [ "$fl" = "auto_off" ]; then
+	read -r w h <<EOF
+$(swaymsg -t get_outputs | jq -r 'first(.[] | select(.focused)) | "\(.rect.width) \(.rect.height)"')
+EOF
+	swaymsg "[con_id=$id] floating enable, border normal 2" >/dev/null
+	# jeda kecil: resize yang datang terlalu cepat masih dihitung untuk ukuran
+	# tiling, sehingga jendelanya tetap selebar layar
+	sleep 0.2
+	swaymsg "[con_id=$id] resize set width $((w * 8 / 10)) height $((h * 7 / 10))" >/dev/null
+	swaymsg "[con_id=$id] move position center" >/dev/null
+else
+	swaymsg "[con_id=$id] floating disable, border pixel 2" >/dev/null
+fi

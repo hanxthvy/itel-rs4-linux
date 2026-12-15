@@ -23,7 +23,7 @@ ShellRoot {
     readonly property color accent: "#7e9cd8"
     readonly property color inact: "#2a2a37"
     readonly property string mono: "CaskaydiaCove Nerd Font"
-    readonly property int barH: 34
+    readonly property int barH: 31
 
     SystemClock {
         id: clock

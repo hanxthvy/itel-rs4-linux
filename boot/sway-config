@@ -104,7 +104,7 @@ bindsym $mod+N exec $term -e nvim
 floating_modifier $mod
 bindsym $mod+Q kill
 bindsym $mod+F fullscreen toggle
-bindsym $mod+A floating toggle
+bindsym $mod+A exec /usr/local/bin/miko-float
 bindsym $mod+s layout toggle split
 bindsym $mod+Shift+Space floating toggle
 
@@ -166,9 +166,4 @@ input type:keyboard {
 }
 
 ### Window rules
-# Aplikasi ber-CSD (Alacritty, Firefox) menggambar kepala sendiri, dan kepala
-# itu hanya menanggapi drag mouse, bukan sentuhan. Paksa title bar sway supaya
-# warnanya seragam dengan tema.
-for_window [app_id="Alacritty"] border normal 2
-for_window [app_id="firefox"] border normal 2
 for_window [app_id="fuzzel"] floating enable

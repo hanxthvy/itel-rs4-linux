@@ -347,6 +347,32 @@ hilang dan karakter multibyte tampil benar (`locale` menunjukkan en_US.UTF-8).
 
 ## Title bar jendela melayang
 
+Perilaku sekarang: jendela tiling **tanpa** kepala (`border pixel 2`), jendela
+melayang **dengan** title bar sway (`border normal 2`) yang bisa diseret jari
+untuk memindahkan. Title bar dipasang di `/usr/local/bin/miko-float`, bukan lewat
+`for_window`, karena CSD (Alacritty, Firefox) hanya menanggapi drag mouse dan
+tidak bisa dibatasi per-status-floating lewat aturan window.
+
+`$mod+A` sekarang menjalankan `miko-float`, bukan `floating toggle` polos: saat
+jadi melayang jendelanya dikecilkan ke 80%x70% layar lalu dipusatkan, karena
+`floating toggle` menyisakan ukuran tiling sehingga jendelanya tetap selebar
+layar. Dua jebakan yang ditemukan:
+
+- `resize set W H` menganggap angka pertama sebagai lebar tiling; yang berlaku
+  untuk jendela melayang adalah `resize set width W height H`.
+- `resize`/`border` menyasar jendela terfokus, dan fokus bisa berpindah di
+  tengah urutan perintah, jadi semuanya menunjuk `[con_id=N]` yang sama.
+
+## DPI Firefox
+
+Layout logis 806x360 dari panel 720x1612 (transform 90, scale 2) membuat Firefox
+menganggap layarnya rapat dan menggambar semuanya dua kali lipat, serasa
+di-zoom. Diperbaiki dengan `layout.css.devPixelsPerPx = "1.0"` di
+`user.js` profil default dan di `/usr/lib/firefox/defaults/pref/miko.js` supaya
+profil baru ikut.
+
+## Title bar jendela melayang (catatan lama)
+
 Sway sudah bisa menggambar title bar sendiri: `default_floating_border normal`.
 Config ini sempat mematikannya dengan `pixel`, jadi jendela melayang tampak tanpa
 kepala dan tidak bisa diseret. Selain itu ada `for_window [app_id="Alacritty"]
