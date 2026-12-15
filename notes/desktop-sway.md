@@ -524,3 +524,25 @@ Efek samping yang ikut disetel:
   rumusnya dulu `dx = -dy/2`, `dy = dx/2`.
 - `miko-float` tetap persen dari output, jadi jendela melayang sekarang
   288x552 di tengah.
+
+## WiFi tidak ikut hidup setelah reboot
+
+Gejalanya: bar menunjukkan wifi tersambung tapi ping gagal. Penyebabnya
+`wpa_supplicant` dan `dhcpcd` cuma jalan manual - tidak ada di `/var/service` -
+jadi setelah reboot tidak ada asosiasi/IP/route/DNS.
+
+Yang dipasang supaya ikut boot:
+
+    ln -sf /etc/wpa_supplicant/wpa_supplicant.conf \
+           /etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+    ln -sf /etc/sv/wpa_supplicant /var/service/wpa_supplicant
+    ln -sf /etc/sv/dhcpcd        /var/service/dhcpcd
+
+Skrip run wpa_supplicant Void mencari berkas bernama
+`wpa_supplicant-<iface>.conf`; karena yang ada cuma `wpa_supplicant.conf`,
+namanya perlu di-symlink dulu. Setelah kedua service naik: wlan0 dapat
+192.168.1.6, default route lewat 192.168.1.1, resolv.conf dari dhcpcd, dan
+`ping -I wlan0 google.com` jalan.
+
+Catatan: setelah service dinyalakan, wpa_supplicant memilih AP terkuat di antara
+yang tersimpan, jadi sekarang tersambung ke "Hanzu", bukan "kasir".
