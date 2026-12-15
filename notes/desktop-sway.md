@@ -345,18 +345,23 @@ membaca berkas itu (itu urusan login shell), jadi `LANG=en_US.UTF-8` juga
 diekspor di `/etc/sv/sway/run` dan `/etc/profile`. Setelah itu peringatan Qt
 hilang dan karakter multibyte tampil benar (`locale` menunjukkan en_US.UTF-8).
 
-## Menggeser jendela tanpa keyboard
+## Geser jendela dengan dua jari
 
-Sway menggeser jendela lewat `floating_modifier` (di sini `$mod` = Super) yang
-ditahan sambil drag. HP tidak punya tombol Super fisik, jadi drag murni dengan
-jari tidak mungkin. Gantinya tombol ▣ di bar membuka kartu Jendela:
+Sway menggeser jendela lewat `floating_modifier` ($mod = Super) yang ditahan
+sambil drag, dan layar sentuh tidak punya tombol Super. `bindgesture` juga tidak
+menolong: itu hanya untuk touchpad, bukan touchscreen.
 
-- Ke kiri/kanan/atas/bawah -> `swaymsg move <arah>` (menata ulang di layout
-  tiling; untuk jendela melayang, menggeser posisinya)
-- Melayang -> `swaymsg floating toggle`
-- Tutup jendela -> `swaymsg kill`
+Jalan yang dipakai: `tools/touchmove.c` -> `/usr/local/bin/touchmove`, service
+runit `touchmove`, membaca multi-touch langsung dari `/dev/input/event1`. Begitu
+dua jari bergerak lebih dari 24 px, daemon menegakkan `KEY_LEFTMETA`, menekan
+`BTN_LEFT`, lalu mengirim gerak relatif lewat uinput; satu jari tidak
+diapa-apakan, jadi sentuhan biasa tetap milik aplikasi.
 
-Kartunya sengaja tidak menutup setelah satu tombol ditekan, supaya bisa menggeser
-beberapa kali berturut-turut. Kalau nanti mau drag betulan, jalannya adalah
-menambah tombol Super di wvkbd (butuh build ulang) lalu tahan tombol itu sambil
-menggeser.
+Jalur suntikannya sudah diverifikasi di perangkat: `touchmove --test` menggeser
+jendela alacritty dari rect (1,-2) ke (119,57), persis perilaku mod+drag.
+Kartu "Jendela" yang sempat dibuat lewat tombol bar dihapus lagi karena
+gesture ini yang dipakai.
+
+Catatan: selama menggeser, panel tetap mengirim sentuhan ke aplikasi di bawah
+jendela, jadi aplikasi bisa ikut menggulir. Kalau mengganggu, langkah
+berikutnya adalah menelan event di driver touch saat dua jari aktif.
