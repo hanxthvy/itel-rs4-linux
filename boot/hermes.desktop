@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hermes
+GenericName=AI Agent
+Comment=Asisten agen di terminal
+Exec=alacritty -e hermes
+Icon=hermes
+Terminal=false
+Categories=Development;Utility;
+Keywords=ai;agent;hermes;llm;
+StartupNotify=true

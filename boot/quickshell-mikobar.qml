@@ -922,7 +922,7 @@ ShellRoot {
                 id: shrtCard
                 anchors.centerIn: parent
                 width: root.popover === "shrt" ? 330 : 0
-                height: root.popover === "shrt" ? 190 : 0
+                height: root.popover === "shrt" ? 230 : 0
                 radius: 14
                 color: "#16161d"
                 border.width: 1
@@ -1028,6 +1028,48 @@ ShellRoot {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: root.superMode = !root.superMode
+                        }
+                    }
+
+                    // resize untuk jendela melayang: tepi 2 px terlalu tipis
+                    // untuk dipegang jari, dan sway tidak punya hitbox resize
+                    // terpisah dari tebal border
+                    Row {
+                        x: 12
+                        spacing: 6
+
+                        Repeater {
+                            model: [
+                                { g: 0xF0788, t: "Kecilkan", c: "resize shrink width 40 px, resize shrink height 30 px" },
+                                { g: 0xF0789, t: "Besarkan", c: "resize grow width 40 px, resize grow height 30 px" }
+                            ]
+
+                            delegate: Rectangle {
+                                id: rsBtn
+                                required property var modelData
+                                width: 150
+                                height: 32
+                                radius: 8
+                                color: rsArea.containsMouse ? "#26263a" : "#1f1f28"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: String.fromCodePoint(rsBtn.modelData.g) + " " + rsBtn.modelData.t
+                                    color: "#7e9cd8"
+                                    font.family: root.mono
+                                    font.pixelSize: 10
+                                }
+
+                                MouseArea {
+                                    id: rsArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: {
+                                        Quickshell.execDetached(["swaymsg", rsBtn.modelData.c]);
+                                        root.popover = "";
+                                    }
+                                }
+                            }
                         }
                     }
 
