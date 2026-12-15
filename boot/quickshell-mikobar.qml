@@ -1036,29 +1036,29 @@ ShellRoot {
                         }
                     }
 
-                    // masuk ke mode ponsel (laci aplikasi + quick settings)
+                    // rotasi layar: landscape (806x360) <-> potret (360x806)
                     Rectangle {
                         x: 12
                         width: 306
                         height: 32
                         radius: 8
-                        color: modeArea.containsMouse ? "#26263a" : "#1f1f28"
+                        color: rotArea.containsMouse ? "#26263a" : "#1f1f28"
 
                         Text {
                             anchors.centerIn: parent
-                            text: String.fromCodePoint(0xF108) + "  Mode ponsel"
+                            text: String.fromCodePoint(0xF0453) + "  Rotasi layar"
                             color: "#7e9cd8"
                             font.family: root.mono
                             font.pixelSize: 11
                         }
 
                         MouseArea {
-                            id: modeArea
+                            id: rotArea
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: {
                                 root.popover = "";
-                                Quickshell.execDetached(["/usr/local/bin/miko-mode", "phone"]);
+                                Quickshell.execDetached(["/usr/local/bin/miko-rotate"]);
                             }
                         }
                     }

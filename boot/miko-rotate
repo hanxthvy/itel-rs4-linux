@@ -1,0 +1,11 @@
+#!/bin/sh
+# miko-rotate - tukar orientasi layar antara landscape (transform 90) dan
+# potret (transform 0). Dipanggil tombol "Rotasi" di kartu Pintasan.
+. /usr/local/bin/miko-env 2>/dev/null
+
+cur=$(swaymsg -t get_outputs 2>/dev/null | grep -m1 '"transform"' | tr -d ' ",' | cut -d: -f2)
+if [ "$cur" = "90" ]; then
+	swaymsg 'output DSI-1 transform 0' >/dev/null 2>&1
+else
+	swaymsg 'output DSI-1 transform 90' >/dev/null 2>&1
+fi

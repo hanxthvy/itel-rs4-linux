@@ -585,75 +585,15 @@ sudah ada). Itu port driver baru, bukan perbaikan setelan. Catatan: tombol
 volume di `mtk-pmic-keys` saat ini terlaporkan sebagai KEY_COMMA/KEY_DOT (51/52),
 bukan KEY_VOLUMEUP/DOWN - perlu dibetulkan di DT kalau audionya sudah ada.
 
-## Dua mode: desktop dan ponsel
+## Rotasi layar
 
-`miko-mode desktop|phone` (`/usr/local/bin/miko-mode`):
+Mode ponsel (laci aplikasi, quick settings, nav bar, miko-mode) sudah dicabut
+atas permintaan hanzu. Yang tersisa cuma tombol "Rotasi layar" di kartu
+Pintasan (mikobar) -> `/usr/local/bin/miko-rotate`: baca `transform` dari
+`swaymsg -t get_outputs`, lalu tukar 90 <-> 0 (`normal`). Portret = 360x806,
+landscape = 806x360. Perubahan ini runtime saja; reload sway mengembalikan
+transform 90 dari sway-config.
 
-- menulis `output DSI-1 transform 90` (desktop, 806x360) atau `transform 0`
-  (ponsel, 360x806) ke `/root/.config/sway/mode.conf`, lalu `swaymsg reload`
-- mematikan quickshell dan menjalankannya lagi dengan config yang cocok:
-  `mikobar` (desktop) atau `miko-phone` (ponsel)
-- sumber lingkungan sesi (`WAYLAND_DISPLAY`, `SWAYSOCK`,
-  `DBUS_SESSION_BUS_ADDRESS`) dari `/usr/local/bin/miko-env`, jadi tetap jalan
-  walau dipanggil dari shell bersih atau dari QML
-
-Masuk ke ponsel: tombol "Mode ponsel" di kartu Pintasan (mikobar) atau tile
-"Desktop" di quick settings (miko-phone).
-
-### Mode ponsel (`/root/.config/quickshell/miko-phone/shell.qml`)
-
-- Bar atas 28 px: jam, ikon wifi, baterai persen. Ketuk bar -> quick settings.
-- Layar utama bersih (wallpaper + pegangan "Laci aplikasi"), ketuk di mana saja
-  untuk buka laci.
-- Laci aplikasi ala Android: grid 4 kolom dari `DesktopEntries.applications`,
-  scroll, ketuk = jalankan lalu laci tertutup.
-- Quick settings: tile WiFi (ip link set wlan0 up/down + dhcpcd -n), Desktop,
-  Terang -/+ (tulis `/sys/class/backlight/ft8057s-backlight/brightness`),
-  dan daftar notifikasi.
-- Navigation bar bawah 44 px: back (tutup laci/QS, else swaymsg kill), home
-  (layar utama), recents (`swaymsg workspace back_and_forth`).
-- Notifikasi: `NotificationServer` (Quickshell.Services.Notifications). Di
-  quickshell 0.3.2 `trackedNotifications` tetap kosong walau sinyal
-  `notification` datang, jadi daftar disimpan sendiri (`root.notifView`, objek
-  polos buat Repeater + ref untuk `dismiss()`).
-- IPC buat uji: `quickshell -c miko-phone ipc call phone qs|close|drawer|home|notifCount|lastNotif`.
-
-### D-Bus sesi
-
-Sway dijalankan tanpa DBUS_SESSION_BUS_ADDRESS sehingga server notifikasi
-quickshell tidak bisa mendaftar. `sv-sway-run` sekarang `eval $(dbus-launch
---sh-syntax)` kalau variabel itu kosong. Tanpa ini notify-send gagal dan
-notifikasi tidak masuk. `libnotify` dipasang untuk notify-send (uji saja).
-
-Catatan lapisan layer-shell: urutan pemanggilan di file QML menentukan
-tumpukan di layer yang sama. Laci (drawer) dan quick settings dua-duanya
-WlrLayer.Overlay, jadi blok drawer harus ditulis SEBELUM blok QS; kalau
-terbalik, laci menutupi lembar quick settings.
-
-### Workspace ponsel: hp dan app
-
-`miko-mode phone` menulis ke mode.conf:
-
-    output DSI-1 transform 0
-    for_window [app_id=".*"] move container to workspace app, workspace app
-    for_window [class=".*"] move container to workspace app, workspace app
-    workspace app layout tabbed
-
-Kerjanya: layar utama = workspace "hp" (selalu kosong), aplikasi = workspace
-"app" (tabbed). Jendela baru langsung pindah ke app dan fokus ikut pindah,
-jadi layar utama tidak pernah tertutup jendela. `miko-mode desktop` kembali ke
-workspace 1 + transform 90.
-
-Navigation bar (44 px, tombol 92x44):
-
-- back  : tutup laci/QS dulu kalau terbuka; kalau tidak, `swaymsg kill` tutup
-          jendela terfokus; di layar utama diam saja
-- home  : `swaymsg workspace hp` (aplikasi tetap hidup di app)
-- recents: `swaymsg workspace back_and_forth` (hp <-> app)
-
-Shell memantau workspace fokus (poll `swaymsg -t get_workspaces` tiap 700 ms)
-lewat IPC `quickshell -c miko-phone ipc call phone ws`; layar utama cuma
-tampil kalau workspace fokus = "hp".
-
-Catatan: `assign [app_id=".*"] app` cuma memindahkan jendela tanpa memindah
-fokus, jadi pakai `for_window ... move container to workspace app, workspace app`.
+D-Bus sesi tetap dipasang di sv-sway-run (`dbus-launch --sh-syntax` kalau
+DBUS_SESSION_BUS_ADDRESS kosong) - tidak merugikan dan bikin portal/aplikasi
+yang butuh sesi bus bekerja.
