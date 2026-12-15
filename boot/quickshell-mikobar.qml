@@ -251,6 +251,10 @@ ShellRoot {
     // Daftar dari Quickshell.DesktopEntries; propertinya baru terisi beberapa
     // ratus ms setelah start, jadi onApplicationsChanged plus satu Timer.
     property string popover: ""
+    // Tombol Super di kartu Pintasan: selama menyala, tombol workspace
+    // memindahkan jendela yang sedang fokus ke workspace itu, bukan berpindah
+    // ke sana sendiri. Padanan $mod + angka di keyboard.
+    property bool superMode: false
     property var appList: []
     property int appSel: 0
 
@@ -916,7 +920,7 @@ ShellRoot {
                 id: shrtCard
                 anchors.centerIn: parent
                 width: root.popover === "shrt" ? 330 : 0
-                height: root.popover === "shrt" ? 146 : 0
+                height: root.popover === "shrt" ? 190 : 0
                 radius: 14
                 color: "#16161d"
                 border.width: 1
@@ -986,12 +990,42 @@ ShellRoot {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     onClicked: {
-                                        Quickshell.execDetached(["swaymsg", "workspace", "number",
-                                            String(wsBtn.index + 1)]);
+                                        if (root.superMode) {
+                                            Quickshell.execDetached(["swaymsg", "move container",
+                                                "to", "workspace", "number", String(wsBtn.index + 1)]);
+                                            root.superMode = false;
+                                        } else {
+                                            Quickshell.execDetached(["swaymsg", "workspace", "number",
+                                                String(wsBtn.index + 1)]);
+                                        }
                                         root.popover = "";
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // tombol Super: state, bukan aksi sekali jalan
+                    Rectangle {
+                        x: 12
+                        width: 306
+                        height: 32
+                        radius: 8
+                        color: root.superMode ? "#dcd7ba" : (superArea.containsMouse ? "#26263a" : "#1f1f28")
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.superMode ? "Super aktif - tekan nomor workspace" : "Super"
+                            color: root.superMode ? "#16161d" : "#dcd7ba"
+                            font.family: root.mono
+                            font.pixelSize: 11
+                        }
+
+                        MouseArea {
+                            id: superArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.superMode = !root.superMode
                         }
                     }
 
@@ -1182,7 +1216,9 @@ ShellRoot {
 
     IpcHandler {
         target: "shrt"
-        function open(): void { root.popover = "shrt" }
+        function open(): void { root.popover = "shrt"; }
+        function setSuper(on: bool): void { root.superMode = on; }
+        function getSuper(): bool { return root.superMode; }
         function close(): void { root.popover = "" }
         function toggle(): void { root.popover = root.popover === "shrt" ? "" : "shrt" }
     }

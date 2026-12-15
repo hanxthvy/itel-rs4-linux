@@ -421,6 +421,12 @@ dipindah ke kartu "Pintasan" (tombol petir di bar, popover `shrt`):
 - lima tombol workspace -> `swaymsg workspace number N`
 - Melayang -> `miko-float`, Penuh -> `fullscreen toggle`, Tutup -> `kill`
 
+Ada tombol **Super** di kartu itu, dan sifatnya state: sekali tekan menyala
+(latar putih), sekali lagi mati. Selama menyala, tombol nomor workspace
+menjalankan `move container to workspace number N` - memindahkan jendela yang
+fokus ke workspace itu, bukan berpindah ke sana. Setelah dipakai, state-nya
+mati sendiri. Padanan `$mod+angka` di keyboard.
+
 Tombol fokus (kiri/atas/bawah/kanan) dan split (`split h`/`split v`) sempat ada
 lalu dibuang karena tidak terpakai - di layar sekecil ini jendela hampir selalu
 satu per workspace, jadi tidak ada yang perlu difokus atau dibelah.
