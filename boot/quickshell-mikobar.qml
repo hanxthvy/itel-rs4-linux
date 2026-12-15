@@ -727,7 +727,12 @@ ShellRoot {
                 anchors.rightMargin: 8
                 anchors.bottomMargin: root.barH + 6
                 width: root.popover === "net" ? 300 : 0
-                height: root.popover === "net" ? Math.round(popWindow.height * 0.5) : 0
+                // tinggi mengikuti isi: header + baris AP (maks 3) + footer,
+                // plus kolom password kalau AP-nya baru
+                height: root.popover === "net"
+                    ? Math.min(root.netList.length, 3) * 30 + 53
+                        + (root.pskTarget !== "" ? 34 : 0)
+                    : 0
                 radius: 12
                 color: "#16161d"
                 border.width: 1
@@ -802,7 +807,7 @@ ShellRoot {
 
                     ListView {
                         width: 300
-                        height: Math.min(root.netList.length, 3) * 32
+                        height: Math.min(root.netList.length, 3) * 30
                         clip: true
                         model: root.netList
                         boundsBehavior: Flickable.StopAtBounds
@@ -851,6 +856,39 @@ ShellRoot {
                                 font.family: root.mono
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    // footer: TUI pengelola jaringan. Di laptop ini nmtui
+                    // (NetworkManager); di sini mikowifi-tui di atas
+                    // wpa_supplicant, karena NM tidak dipakai.
+                    Item {
+                        width: 300
+                        height: 28
+
+                        Rectangle {
+                            width: 276
+                            height: 1
+                            x: 12
+                            color: "#2a2a37"
+                        }
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Kelola jaringan"
+                            color: "#727169"
+                            font.family: root.mono
+                            font.pixelSize: 11
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.popover = "";
+                                Quickshell.execDetached(["alacritty", "-e", "/usr/local/bin/mikowifi-tui"]);
                             }
                         }
                     }

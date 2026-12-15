@@ -220,3 +220,19 @@ Password diketik dari keyboard layar (wvkbd) karena permukaan popover sudah
 1612x720 tanpa distorsi, sisi yang lebih panjang dipotong. Ganti gambarnya cukup
 timpa berkas itu lalu `swaymsg reload` (atau `pkill -x swaybg` dulu kalau
 gambarnya tidak berubah karena di-cache).
+
+## TUI pengelola jaringan
+
+Footer kartu wifi membuka `alacritty -e /usr/local/bin/mikowifi-tui`. Di laptop
+footer yang sama menjalankan `nmtui`, tapi nmtui itu NetworkManager dan mesin
+ini memakai wpa_supplicant + dhcpcd, jadi TUI-nya ditulis sendiri di atas
+`mikowifi` (sh + awk, tanpa paket baru).
+
+Isinya: baris status (SSID aktif + alamat IP), daftar AP bernomor dengan batang
+sinyal, tanda `[terkunci]` untuk yang belum punya profil, `<- aktif` untuk yang
+sedang dipakai, lalu prompt nomor. `r` scan ulang, `d` putus, `q` keluar, dan
+memilih AP yang belum dikenal akan menanyakan password dulu.
+
+Untuk itu `mikowifi` dapat perintah baru `list-plain` - keluaran satu baris per
+AP dipisah `|` (ssid|signal|secured|known|connected), karena mem-parsing JSON di
+shell cuma menambah kode tanpa manfaat.

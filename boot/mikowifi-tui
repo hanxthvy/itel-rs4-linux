@@ -1,0 +1,78 @@
+#!/bin/sh
+# mikowifi-tui - pengelola jaringan sederhana untuk layar HP.
+#
+# Laptop memakai `alacritty -e nmtui` di footer kartu wifi, tapi nmtui itu
+# NetworkManager; HP ini wifi-nya wpa_supplicant + dhcpcd, jadi TUI-nya dibuat
+# di atas mikowifi. Tanpa paket baru, cukup sh + awk.
+IF=wlan0
+
+status_line() {
+    cur=$(mikowifi current)
+    ip=$(ip -4 -o addr show "$IF" 2>/dev/null | awk '{print $4}' | head -1)
+    if [ -n "$cur" ]; then
+        printf 'Tersambung: %s   %s\n' "$cur" "${ip:-belum dapat IP}"
+    else
+        printf 'Tidak tersambung\n'
+    fi
+}
+
+# daftar bernomor disimpan supaya pilihan bisa dipetakan ke SSID tanpa
+# memanggil scan dua kali
+dump_aps() {
+    mikowifi list-plain 2>/dev/null > /tmp/.mikowifi-tui.$$ 2>/dev/null
+    awk -F'|' -v OFS=' ' '
+        {
+            sig = $2 + 0
+            bar = (sig >= -55 ? "####" : sig >= -67 ? "###-" : sig >= -78 ? "##--" : "#---")
+            lock = ($3 == 1) ? " [terkunci]" : ""
+            mark = ($5 == 1) ? "  <- aktif" : ""
+            printf "%2d) %-24s %s%s%s\n", NR, $1, bar, lock, mark
+        }
+    ' /tmp/.mikowifi-tui.$$
+}
+
+pick() {
+    dump_aps
+    printf '\n'
+    n=$(wc -l < /tmp/.mikowifi-tui.$$)
+    [ "$n" -eq 0 ] && { printf 'Tidak ada jaringan terdeteksi.\n'; return 0; }
+    printf 'Nomor AP (r = scan ulang, d = putus, q = keluar): '
+    read -r in
+    case "$in" in
+        r|R) return 0 ;;
+        d|D) mikowifi disconnect >/dev/null && printf 'Diputus.\n' && sleep 1; return 0 ;;
+        q|Q) exit 0 ;;
+        ''|*[!0-9]*) return 0 ;;
+    esac
+    [ "$in" -gt "$n" ] && return 0
+    ssid=$(sed -n "${in}p" /tmp/.mikowifi-tui.$$ | cut -d'|' -f1)
+    known=$(sed -n "${in}p" /tmp/.mikowifi-tui.$$ | cut -d'|' -f4)
+    secured=$(sed -n "${in}p" /tmp/.mikowifi-tui.$$ | cut -d'|' -f3)
+    conn=$(sed -n "${in}p" /tmp/.mikowifi-tui.$$ | cut -d'|' -f5)
+
+    if [ "$conn" = "1" ]; then
+        mikowifi disconnect >/dev/null
+        printf 'Diputus dari %s\n' "$ssid"
+    elif [ "$known" = "1" ]; then
+        printf 'Menyambung ke %s...\n' "$ssid"
+        mikowifi connect "$ssid" >/dev/null
+    elif [ "$secured" = "1" ]; then
+        printf 'Password untuk %s: ' "$ssid"
+        read -r psk
+        printf 'Menyambung...\n'
+        mikowifi connect-psk "$ssid" "$psk" >/dev/null
+    else
+        printf 'Menyambung ke %s...\n' "$ssid"
+        mikowifi connect-psk "$ssid" "" >/dev/null
+    fi
+    sleep 2
+}
+
+trap 'rm -f /tmp/.mikowifi-tui.$$' EXIT INT TERM
+while :; do
+    clear
+    printf '\033[38;5;110m  mikowifi\033[0m  %s\n' "$(status_line)"
+    printf '  ----------------------------------------------------------\n'
+    pick
+    sleep 1
+done
