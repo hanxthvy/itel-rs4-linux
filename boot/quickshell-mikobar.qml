@@ -1009,8 +1009,8 @@ ShellRoot {
                                 { g: 0xF0A6A, t: "Bawah", c: "focus down" }
                             ],
                             [
-                                { g: 0xF0009, t: "Bagi kiri", c: "split h" },
-                                { g: 0xF0008, t: "Bagi atas", c: "split v" },
+                                { g: 0xF0009, t: "Sebelah", c: "split h" },
+                                { g: 0xF0008, t: "Tumpuk", c: "split v" },
                                 { g: 0xF01B5, t: "Kanan", c: "focus right" }
                             ]
                         ]
