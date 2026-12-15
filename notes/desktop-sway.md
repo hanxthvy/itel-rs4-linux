@@ -328,3 +328,19 @@ menyesatkan. Hapus dulu berkas itu kalau memang mau mengukur. Repodata yang
 terpotong (unduhan putus) membuat xbps gagal dengan pesan menyesatkan
 "failed to open repository ... Invalid argument" — hapus cache-nya lalu sync
 ulang.
+
+## Locale UTF-8
+
+Rootfs ini lahir tanpa locale apa pun, jadi semua proses jatuh ke "C" (ASCII)
+dan Qt mengeluh `Detected locale "C" with character encoding ANSI_X3.4-1968`.
+Yang dipasang:
+
+    xbps-install glibc-locales
+    localedef -i en_US -f UTF-8 en_US.UTF-8
+    localedef -i id_ID -f UTF-8 id_ID.UTF-8
+    /etc/locale.conf -> LANG=en_US.UTF-8
+
+`/etc/locale.conf` saja tidak cukup: sway dan semua yang dijalankannya tidak
+membaca berkas itu (itu urusan login shell), jadi `LANG=en_US.UTF-8` juga
+diekspor di `/etc/sv/sway/run` dan `/etc/profile`. Setelah itu peringatan Qt
+hilang dan karakter multibyte tampil benar (`locale` menunjukkan en_US.UTF-8).

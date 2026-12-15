@@ -19,6 +19,11 @@ export WLR_RENDERER=gles2
 # runit memberi PATH /command:/usr/bin:/sbin:/bin, tanpa /usr/local/bin. Bar
 # dan semua yang dijalankan dari sway mencari mikowifi, batt, dan skrip lain
 # di sana, jadi PATH-nya dilengkapi di sini (bukan di tiap pemanggil).
+# Bahasa/locale: tanpa ini Qt dan aplikasi lain jatuh ke "C" (ASCII), dan
+# karakter non-ASCII di berkas atau nama jaringan tampil sebagai sampah.
+export LANG=en_US.UTF-8
+export LC_ALL=
+
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin
 
 exec sway
