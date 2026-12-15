@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <glob.h>
 #include <unistd.h>
 
 #define MT_MAX_SLOTS 10
@@ -34,6 +35,27 @@ struct slot {
 };
 
 static int ufd = -1;
+static char swaycmd[512];
+
+/* Sway perlu SWAYSOCK, dan service runit tidak mewarisinya. */
+static void sway_env(void)
+{
+	glob_t g;
+
+	if (getenv("SWAYSOCK"))
+		return;
+	if (glob("/run/user/0/sway-ipc.*", 0, NULL, &g) == 0 && g.gl_pathc > 0) {
+		setenv("SWAYSOCK", g.gl_pathv[0], 1);
+		setenv("XDG_RUNTIME_DIR", "/run/user/0", 1);
+	}
+	globfree(&g);
+}
+
+static void sway(const char *cmd)
+{
+	snprintf(swaycmd, sizeof swaycmd, "swaymsg %s >/dev/null 2>&1", cmd);
+	system(swaycmd);
+}
 
 static void emit(int type, int code, int value)
 {
@@ -113,6 +135,7 @@ int main(int argc, char **argv)
 		dev = argv[1];
 
 	memset(slots, 0, sizeof slots);
+	sway_env();
 	fd = open(dev, O_RDONLY | O_NONBLOCK);
 	if (fd < 0) {
 		perror(dev);
@@ -163,9 +186,25 @@ int main(int argc, char **argv)
 				prev_y = cy;
 			} else if (!dragging) {
 				if (abs(cx - start_x) + abs(cy - start_y) > START_PX) {
+					int lx, ly;
+					char buf[128];
+
 					dragging = 1;
 					prev_x = cx;
 					prev_y = cy;
+
+					/* Panel portrait 720x1612 diputar 90 derajat dengan
+					 * scale 2, jadi titik jari (px,py) jatuh di area
+					 * logis 806x360 pada (py/2, px/2). */
+					lx = cy / 2;
+					ly = cx / 2;
+					snprintf(buf, sizeof buf,
+						 "seat - cursor set %d %d", lx, ly);
+					sway(buf);
+					/* sway tidak menggeser jendela tiling dengan
+					 * mod+drag; jadikan melayang dulu */
+					sway("floating enable");
+
 					emit(EV_KEY, KEY_LEFTMETA, 1);
 					emit(EV_KEY, BTN_LEFT, 1);
 					syn();

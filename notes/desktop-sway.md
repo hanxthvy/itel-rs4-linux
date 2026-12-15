@@ -362,6 +362,17 @@ jendela alacritty dari rect (1,-2) ke (119,57), persis perilaku mod+drag.
 Kartu "Jendela" yang sempat dibuat lewat tombol bar dihapus lagi karena
 gesture ini yang dipakai.
 
+Dua koreksi penting yang muncul saat dicoba di perangkat:
+
+- **Kursor virtual tidak ada di atas jendela.** Pointer uinput hanya bergerak
+  relatif, jadi titik awalnya di tempat terakhir. Sekarang saat gesture mulai,
+  kursor dipindah ke titik jari dengan `swaymsg seat - cursor set lx ly`
+  (panel portrait 720x1612, transform 90, scale 2 -> `lx = py/2`, `ly = px/2`).
+- **Sway tidak menggeser jendela tiling dengan mod+drag** - hanya jendela
+  melayang. Jadi gesture ini menjalankan `swaymsg floating enable` pada jendela
+  yang fokus dulu, baru menekan Super+klik kiri. Akibatnya jendela tetap
+  melayang setelah digeser, sama seperti mod+drag di desktop.
+
 Catatan: selama menggeser, panel tetap mengirim sentuhan ke aplikasi di bawah
 jendela, jadi aplikasi bisa ikut menggulir. Kalau mengganggu, langkah
 berikutnya adalah menelan event di driver touch saat dua jari aktif.
