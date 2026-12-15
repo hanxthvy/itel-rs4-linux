@@ -24,6 +24,38 @@ current_ssid() {
     W status | sed -n 's/^ssid=//p' | head -1
 }
 
+# Tunggu asosiasi selesai dulu, baru minta DHCP.
+#
+# Sebelumnya `dhcpcd -n` dipanggil tepat setelah select_network, saat wpa
+# masih SCANNING/ASSOCIATING: permintaannya jatuh ke AP lama atau tidak ada
+# lease sama sekali, dan karena tidak ada percobaan ulang, wifi tampak
+# tersambung tapi tidak punya IP - persis gejala "unreachable setelah ganti
+# wifi". Sekarang: tunggu wpa_state=COMPLETED, minta lease beberapa kali, dan
+# kalau tetap kosong restart service dhcpcd.
+dhcp_up() {
+    i=0
+    while [ $i -lt 24 ]; do
+        W status | grep -q "wpa_state=COMPLETED" && break
+        sleep 0.5
+        i=$((i + 1))
+    done
+    i=0
+    while [ $i -lt 3 ]; do
+        dhcpcd -n "$IF" >/dev/null 2>&1
+        sleep 2
+        ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && return 0
+        i=$((i + 1))
+    done
+    sv restart dhcpcd >/dev/null 2>&1
+    i=0
+    while [ $i -lt 16 ]; do
+        sleep 0.5
+        ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && return 0
+        i=$((i + 1))
+    done
+    return 1
+}
+
 cmd_list() {
     W scan >/dev/null 2>&1
     cur=$(current_ssid)
@@ -80,7 +112,7 @@ connect)
     [ -z "$nid" ] && { echo "error: profil tidak tersimpan, butuh password"; exit 1; }
     W select_network "$nid" >/dev/null
     W enable_network "$nid" >/dev/null
-    dhcpcd -n "$IF" >/dev/null 2>&1
+    dhcp_up
     echo ok ;;
 connect-psk)
     [ -z "$2" ] && { echo "error: butuh SSID"; exit 1; }
@@ -98,7 +130,7 @@ connect-psk)
     W select_network "$nid" >/dev/null
     W enable_network "$nid" >/dev/null
     W save_config >/dev/null
-    dhcpcd -n "$IF" >/dev/null 2>&1
+    dhcp_up
     echo ok ;;
 *)
     sed -n '2,15p' "$0"

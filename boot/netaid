@@ -1,0 +1,32 @@
+#!/bin/sh
+# netaid: pastikan wlan0 selalu punya IPv4 setelah wifi tersambung.
+#
+# Ini jaring pengaman untuk kejadian "wifi tersambung tapi unreachable":
+# wpa_supplicant bisa melaporkan COMPLETED sementara dhcpcd tidak punya lease
+# (mis. setelah ganti AP lewat kartu wifi, atau lease habis saat sinyal jelek).
+# Tiap 10 detik: kalau link wlan0 sudah COMPLETED tapi tidak ada inet, minta
+# dhcpcd mengambil lease. Kalau tiga kali gagal, restart service dhcpcd.
+#
+# Dipisah dari mikowifi supaya tetap jalan walau jaringannya diganti dari mana
+# pun (bar, wpa_cli manual, atau AP yang berpindah sendiri).
+IF=wlan0
+W() { wpa_cli -i "$IF" -p /run/wpa_supplicant "$@" 2>/dev/null; }
+
+fail=0
+while :; do
+	sleep 10
+	ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && { fail=0; continue; }
+	W status | grep -q "wpa_state=COMPLETED" || { fail=0; continue; }
+
+	dhcpcd -n "$IF" >/dev/null 2>&1
+	sleep 3
+	if ip -4 addr show "$IF" 2>/dev/null | grep -q "inet "; then
+		fail=0
+		continue
+	fi
+	fail=$((fail + 1))
+	if [ "$fail" -ge 3 ]; then
+		sv restart dhcpcd >/dev/null 2>&1
+		fail=0
+	fi
+done

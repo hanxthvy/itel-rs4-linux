@@ -1,0 +1,5 @@
+#!/bin/sh
+# runit service: /etc/sv/netaid/run
+# Jaring pengaman: minta DHCP kalau wlan0 COMPLETED tapi tanpa IPv4.
+exec 2>&1
+exec /usr/local/bin/netaid

@@ -546,3 +546,41 @@ namanya perlu di-symlink dulu. Setelah kedua service naik: wlan0 dapat
 
 Catatan: setelah service dinyalakan, wpa_supplicant memilih AP terkuat di antara
 yang tersimpan, jadi sekarang tersambung ke "Hanzu", bukan "kasir".
+
+## WiFi putus setelah ganti AP (unreachable)
+
+Gejala: setelah ganti jaringan lewat kartu wifi, wlan0 tetap tersambung
+(`wpa_state=COMPLETED`) tapi tanpa IPv4, jadi ping/ssh putus.
+
+Dua perbaikan:
+
+1. `mikowifi` sekarang punya `dhcp_up`: menunggu `wpa_state=COMPLETED` (maks
+   12 detik), lalu `dhcpcd -n wlan0` sampai 3 kali, lalu `sv restart dhcpcd`
+   dan menunggu 8 detik lagi. Sebelumnya `dhcpcd -n` dipanggil tepat setelah
+   `select_network`, saat wpa masih SCANNING - lease diminta ke AP lama/tidak
+   ada, dan tidak pernah diulang.
+2. Service runit baru `netaid` (`/usr/local/bin/netaid`): tiap 10 detik, kalau
+   wlan0 COMPLETED tapi tanpa inet, minta DHCP; tiga kali gagal -> restart
+   `dhcpcd`. Ini jaring pengaman terlepas dari jalur mana jaringan diganti.
+
+Diuji: `mikowifi connect kasir` -> 17s dapat IP, ping 0% loss; lanjut ke
+Hanzu -> 14s dapat IP, ping 0% loss. `ip addr flush dev wlan0` -> pulih dalam
+16 detik oleh netaid.
+
+## Audio: belum bisa (driver belum ada)
+
+`/proc/asound/cards` kosong dan `/dev/snd` cuma berisi timer. Yang ditemukan:
+
+- Kernel 7.3.3 hasil build sendiri punya `CONFIG_SND_SOC_MT6358=y` (codec di
+  PMIC), tapi semua driver platform MediaTek (AFE) mati dan `SND_SIMPLE_CARD`
+  juga mati.
+- Pohon 7.3.3 tidak punya driver AFE untuk MT6789 sama sekali: `sound/soc/mediatek/`
+  hanya mt2701..mt8365, tidak ada mt6789; bindings sound juga tidak menyebut
+  mt6789. `mt6789.dtsi` cuma punya `afe: syscon@11210000` (syscon jam), bukan
+  node audio.
+- DT board kita tidak punya node sound.
+
+Jadi speaker bisa bunyi kalau ada driver AFE MT6789 + mesin kartu (mt6366 codec
+sudah ada). Itu port driver baru, bukan perbaikan setelan. Catatan: tombol
+volume di `mtk-pmic-keys` saat ini terlaporkan sebagai KEY_COMMA/KEY_DOT (51/52),
+bukan KEY_VOLUMEUP/DOWN - perlu dibetulkan di DT kalau audionya sudah ada.
