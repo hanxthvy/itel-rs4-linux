@@ -362,7 +362,22 @@ ShellRoot {
         width: 276
         height: 32
         radius: 7
-        color: rowArea.containsMouse ? "#26263a" : "transparent"
+        color: rowHover.hovered ? "#26263a" : "transparent"
+        Behavior on color {
+            ColorAnimation { duration: 110 }
+        }
+
+        // TapHandler, bukan MouseArea: baris ini hidup di dalam ListView, dan
+        // Flickable menelan press supaya bisa digeser - MouseArea jadi cuma
+        // dapat hover, tapnya hilang. TapHandler menangani gesture sendiri.
+        HoverHandler {
+            id: rowHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            onTapped: root.pickNet(row.entry)
+        }
 
         Text {
             id: rowGlyph
@@ -412,12 +427,6 @@ ShellRoot {
             }
         }
 
-        MouseArea {
-            id: rowArea
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: root.pickNet(row.entry)
-        }
     }
 
     component AppCell: Item {
