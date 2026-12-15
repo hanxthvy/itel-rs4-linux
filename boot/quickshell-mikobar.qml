@@ -517,7 +517,9 @@ ShellRoot {
             color: root.bg
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: root.barH
-            WlrLayershell.layer: WlrLayer.Top
+            // Overlay, bukan Top: jendela fullscreen digambar di atas layer Top,
+            // jadi bar ikut hilang dan tidak ada jalan keluar selain keyboard.
+            WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "mikobar"
 
             // kiri: logo omarchy (drawer), lalu baterai

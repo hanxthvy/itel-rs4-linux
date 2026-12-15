@@ -391,6 +391,15 @@ permukaan per jendela plus polling `swaymsg -t get_tree` tiap 700 ms yang tidak
 perlu. `default_border pixel 6` yang sempat dipakai untuk mempermudah resize
 sentuh juga dikembalikan ke 2 atas permintaan.
 
+## Bar tetap terlihat saat fullscreen
+
+Bar dulu `WlrLayer.Top`, dan jendela fullscreen digambar di atas layer itu -
+akibatnya bar hilang seluruhnya dan tidak ada jalan keluar tanpa keyboard. Bar
+sekarang `WlrLayer.Overlay`, jadi tetap ada saat ada jendela penuh layar.
+Diverifikasi di perangkat dengan membandingkan tangkapan strip bawah: dengan
+quickshell hidup, strip bar berubah (199 ribu piksel berbeda) dibanding saat
+quickshell dimatikan.
+
 ## Modal pintasan (bar)
 
 Keyboard layar dipakai sesekali, jadi aksi yang biasanya butuh `$mod+...`
