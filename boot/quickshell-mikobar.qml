@@ -30,24 +30,6 @@ ShellRoot {
         precision: SystemClock.Minutes
     }
 
-    // ---------- data statistik (sama persis dengan laptop) ----------
-    Process {
-        id: netProc
-        command: ["sh", "-c", "cat /sys/class/net/wlan0/operstate 2>/dev/null || echo down"]
-        stdout: StdioCollector {
-            id: netOut
-        }
-    }
-    Timer {
-        interval: 2000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!netProc.running) netProc.running = true;
-        }
-    }
-
     // ---------- baterai ----------
     // Tidak ada /sys/class/power_supply/battery di mesin ini; /usr/local/bin/batt
     // membaca BATADC MT6358 dan mengembalikan "persen charging".
@@ -209,7 +191,45 @@ ShellRoot {
         action.run("pkill -x wvkbd-mobintl");
     }
 
+    // kekuatan sinyal. Bar laptop memakai /proc/net/wireless, tapi kernel ini
+    // tidak menyediakan berkas itu (tidak ada CONFIG_CFG80211_WEXT), jadi
+    // angkanya diambil dari `iw link` dan dipetakan dengan rumus yang sama
+    // seperti daftar AP di mikowifi: (dBm + 90) / 50.
+    Process {
+        id: wqProc
+        command: ["/usr/bin/iw", "dev", "wlan0", "link"]
+        stdout: StdioCollector {
+            id: wqOut
+        }
+    }
+
+    Timer {
+        interval: 3000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!wqProc.running) wqProc.running = true
+    }
+
+    readonly property int wifiDbm: {
+        // tanpa \s: backslash di QML harus dobel, dan dobel berarti regex-nya
+        // mencari backslash harfiah lalu tidak pernah cocok (dbm selalu 0)
+        const m = /signal: *(-?[0-9]+)/.exec(wqOut.text);
+        return m ? parseInt(m[1]) : 0;
+    }
+
+    readonly property int wifiStrength: root.wifiDbm === 0
+        ? 0
+        : Math.max(0, Math.min(100, Math.round((root.wifiDbm + 90) / 50 * 100)))
+
     // ikon baterai Nerd Font sesuai tingkat
+    function netIcon() {
+        if (root.currentSsid === "")
+            return String.fromCodePoint(0xF05AA);
+        const v = root.wifiStrength;
+        return String.fromCodePoint(v >= 80 ? 0xF0928 : v >= 60 ? 0xF0925 : v >= 40 ? 0xF0922 : v >= 20 ? 0xF091F : 0xF092F);
+    }
+
     function battIcon() {
         if (root.battPct >= 95) return String.fromCodePoint(0xF240);
         if (root.battPct >= 70) return String.fromCodePoint(0xF241);
@@ -544,7 +564,7 @@ ShellRoot {
                 spacing: 0
 
                 NumText {
-                    label: String.fromCodePoint(0xF1EB)
+                    label: root.netIcon()
                     padRight: 16
                     hoverable: true
                     hoverOpacity: 0.7
@@ -739,7 +759,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: 8
                 anchors.bottomMargin: root.barH + 6
-                width: root.popover === "net" ? 300 : 0
+                width: root.popover === "net" ? Math.round(popWindow.width * 0.5) : 0
                 // tinggi mengikuti isi: header + baris AP (maks 3) + footer,
                 // plus kolom password kalau AP-nya baru
                 height: root.popover === "net"
@@ -772,7 +792,7 @@ ShellRoot {
                     spacing: 2
 
                     Item {
-                        width: 300
+                        width: parent.width
                         height: 24
 
                         Text {
@@ -800,7 +820,7 @@ ShellRoot {
                     }
 
                     Rectangle {
-                        width: 276
+                        width: parent.width - 24
                         height: 1
                         x: 12
                         color: "#2a2a37"
@@ -808,7 +828,7 @@ ShellRoot {
 
                     Text {
                         visible: root.netList.length === 0
-                        width: 300
+                        width: parent.width
                         height: 32
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -819,7 +839,7 @@ ShellRoot {
                     }
 
                     ListView {
-                        width: 300
+                        width: parent.width - 24
                         height: Math.min(root.netList.length, 3) * 30
                         clip: true
                         model: root.netList
@@ -828,6 +848,7 @@ ShellRoot {
                         delegate: NetRow {
                             required property var modelData
                             x: 12
+                            width: parent.width - 24
                             entry: modelData
                         }
                     }
@@ -836,7 +857,7 @@ ShellRoot {
                     // diketik lewat keyboard layar (permukaan popover sudah
                     // Exclusive keyboardFocus selama popover terbuka)
                     Rectangle {
-                        width: 276
+                        width: parent.width - 24
                         height: root.pskTarget !== "" ? 34 : 0
                         x: 12
                         radius: 7
@@ -873,57 +894,22 @@ ShellRoot {
                         }
                     }
 
-                    // footer: TUI pengelola jaringan. Di laptop ini nmtui
-                    // (NetworkManager); di sini mikowifi-tui di atas
-                    // wpa_supplicant, karena NM tidak dipakai.
-                    Item {
-                        width: 300
-                        height: 28
 
-                        Rectangle {
-                            width: 276
-                            height: 1
-                            x: 12
-                            color: "#2a2a37"
-                        }
-
-                        Text {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Kelola jaringan"
-                            color: "#727169"
-                            font.family: root.mono
-                            font.pixelSize: 11
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                root.popover = "";
-                                root.popover = "netfull";
-                            }
-                        }
-                    }
                 }
             }
 
-            // ---------- pengelola jaringan (footer "Kelola jaringan") ----------
-            // Bukan TUI: daftar AP yang bisa digeser dengan jari, tekan baris
-            // untuk menyambung. Keyboard layar hanya dipakai untuk password.
+            // ---------- menu power (tombol power ditahan 2,5 detik) ----------
             Rectangle {
-                id: netFullCard
+                id: powerCard
                 anchors.centerIn: parent
-                width: root.popover === "netfull" ? Math.min(popWindow.width - 60, 520) : 0
-                height: root.popover === "netfull"
-                    ? Math.min(popWindow.height - root.barH - 20, 300)
-                    : 0
+                width: root.popover === "power" ? 240 : 0
+                height: root.popover === "power" ? 138 : 0
                 radius: 14
                 color: "#16161d"
                 border.width: 1
                 border.color: "#2a2a37"
                 clip: true
-                opacity: root.popover === "netfull" ? 1 : 0
+                opacity: root.popover === "power" ? 1 : 0
                 Behavior on width {
                     SpringAnimation { spring: 3.5; damping: 0.32 }
                 }
@@ -939,74 +925,22 @@ ShellRoot {
                 }
 
                 Column {
-                    id: netFullBody
                     width: parent.width
                     y: 8
-                    spacing: 4
+                    spacing: 2
 
                     Item {
                         width: parent.width
-                        height: 28
+                        height: 26
 
                         Text {
                             anchors.left: parent.left
                             anchors.leftMargin: 14
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Jaringan"
+                            text: "Daya"
                             color: "#dcd7ba"
                             font.family: root.mono
-                            font.pixelSize: 14
-                        }
-
-                        Text {
-                            anchors.right: actions.left
-                            anchors.rightMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 240
-                            horizontalAlignment: Text.AlignRight
-                            elide: Text.ElideRight
-                            text: root.currentSsid === "" ? "tidak tersambung" : root.currentSsid.trim()
-                            color: root.currentSsid === "" ? "#727169" : "#7e9cd8"
-                            font.family: root.mono
-                            font.pixelSize: 11
-                        }
-
-                        Row {
-                            id: actions
-                            anchors.right: parent.right
-                            anchors.rightMargin: 14
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 14
-
-                            Text {
-                                text: String.fromCodePoint(0xF0450)
-                                color: actRescan.containsMouse ? "#dcd7ba" : "#727169"
-                                font.family: root.mono
-                                font.pixelSize: 13
-
-                                MouseArea {
-                                    id: actRescan
-                                    anchors.fill: parent
-                                    anchors.margins: -8
-                                    hoverEnabled: true
-                                    onClicked: if (!wifiScanProc.running) wifiScanProc.running = true
-                                }
-                            }
-
-                            Text {
-                                text: String.fromCodePoint(0xF0156)
-                                color: actClose.containsMouse ? "#c34043" : "#727169"
-                                font.family: root.mono
-                                font.pixelSize: 14
-
-                                MouseArea {
-                                    id: actClose
-                                    anchors.fill: parent
-                                    anchors.margins: -8
-                                    hoverEnabled: true
-                                    onClicked: root.popover = ""
-                                }
-                            }
+                            font.pixelSize: 13
                         }
                     }
 
@@ -1017,77 +951,58 @@ ShellRoot {
                         color: "#2a2a37"
                     }
 
-                    Text {
-                        visible: root.netList.length === 0
-                        width: parent.width
-                        height: 40
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: "Mencari jaringan..."
-                        color: "#727169"
-                        font.family: root.mono
-                        font.pixelSize: 12
-                    }
+                    Repeater {
+                        model: [
+                            { label: "Nyalakan ulang", glyph: 0xF0709, cmd: "reboot" },
+                            { label: "Matikan", glyph: 0xF0425, cmd: "poweroff" },
+                            { label: "Batal", glyph: 0xF0156, cmd: "" }
+                        ]
 
-                    // daftar bisa digeser; tiap baris tinggi 34
-                    ListView {
-                        id: netFullList
-                        width: parent.width - 24
-                        x: 12
-                        height: Math.max(34, netFullCard.height - 8 - 28 - 4 - 1 - 4 - (root.pskTarget !== "" ? 40 : 0))
-                        clip: true
-                        model: root.netList
-                        boundsBehavior: Flickable.StopAtBounds
-                        flickDeceleration: 2400
-
-                        delegate: NetRow {
+                        delegate: Rectangle {
+                            id: powerRow
                             required property var modelData
-                            width: netFullList.width
-                            height: 34
+                            width: 240
+                            height: 32
                             radius: 8
-                            entry: modelData
-                        }
-                    }
-
-                    // keyboard layar hanya untuk kolom ini
-                    Rectangle {
-                        width: parent.width - 24
-                        height: root.pskTarget !== "" ? 36 : 0
-                        x: 12
-                        radius: 8
-                        color: "#1f1f28"
-                        clip: true
-                        visible: height > 0.5
-
-                        TextInput {
-                            id: pskInputFull
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            verticalAlignment: TextInput.AlignVCenter
-                            color: "#dcd7ba"
-                            font.family: root.mono
-                            font.pixelSize: 12
-                            echoMode: TextInput.Password
-                            focus: root.pskTarget !== ""
-                            text: root.pskText
-                            onTextEdited: root.pskText = text
-                            onAccepted: root.submitPsk()
+                            color: powerArea.containsMouse ? "#26263a" : "transparent"
 
                             Text {
-                                anchors.fill: parent
-                                verticalAlignment: Text.AlignVCenter
-                                visible: pskInputFull.text.length === 0
-                                text: "Password " + root.pskTarget.trim()
-                                color: "#727169"
+                                anchors.left: parent.left
+                                anchors.leftMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: String.fromCodePoint(powerRow.modelData.glyph)
+                                color: powerRow.modelData.cmd === "" ? "#727169" : (powerRow.modelData.cmd === "poweroff" ? "#c34043" : "#7e9cd8")
+                                font.family: root.mono
+                                font.pixelSize: 13
+                            }
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 40
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: powerRow.modelData.label
+                                color: powerRow.modelData.cmd === "poweroff" ? "#c34043" : "#dcd7ba"
                                 font.family: root.mono
                                 font.pixelSize: 12
-                                elide: Text.ElideRight
+                            }
+
+                            MouseArea {
+                                id: powerArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    root.popover = "";
+                                    if (powerRow.modelData.cmd !== "")
+                                        Quickshell.execDetached(["sh", "-c", powerRow.modelData.cmd]);
+                                }
                             }
                         }
                     }
                 }
             }
+
+
+
 
 
         }
@@ -1102,11 +1017,10 @@ ShellRoot {
     }
 
     IpcHandler {
-        target: "netfull"
-        function toggle(): void {
-            root.popover = root.popover === "netfull" ? "" : "netfull";
-            if (root.popover === "netfull" && !wifiScanProc.running) wifiScanProc.running = true;
-        }
+        target: "power"
+        function open(): void { root.popover = "power" }
+        function close(): void { root.popover = "" }
+        function toggle(): void { root.popover = root.popover === "power" ? "" : "power" }
     }
 
     IpcHandler {

@@ -233,3 +233,26 @@ Di laptop footer yang sama menjalankan `alacritty -e nmtui`. nmtui butuh
 NetworkManager, mesin ini wpa_supplicant + dhcpcd, jadi versi TUI sempat dibuat
 dan dibuang: daftar bernomor + prompt nomor memang tidak cocok untuk layar
 sentuh. `mikowifi list-plain` yang tadinya melayani TUI itu ikut dihapus.
+
+## Jam, tanggal, dan tombol power
+
+Jam di bar keluar 2070 karena tidak ada RTC baterai yang dipercaya dan tidak ada
+yang menyinkronkan waktu. Perbaikan: `ln -s /usr/share/zoneinfo/Asia/Jakarta
+/etc/localtime` (sebelumnya berkas itu tidak ada sama sekali, jadi UTC) dan
+`chrony` sebagai service runit. Setelah sinkron, `chronyc tracking` menunjukkan
+selisih ~1,5 mikrodetik.
+
+Tanggal sengaja **tidak** ditampilkan di bar, cukup jam. Kalau nanti perlu
+format Indonesia, nama hari/bulan harus ditulis manual: Qt di mesin ini tanpa
+terjemahan, jadi `Qt.formatDateTime(..., "d MMM")` keluar bahasa Inggris.
+
+Tombol power sekarang dua gestur, diputuskan di edge release oleh
+`tools/pwrkeyd.c`: klik pendek menyalakan/mematikan backlight seperti sebelumnya,
+tahan >= 2,5 detik memanggil `quickshell -c mikobar ipc call power toggle` dan
+memunculkan kartu Daya (Nyalakan ulang / Matikan / Batal). Daemon itu jalan
+dari runit tanpa environment Wayland, jadi `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`,
+dan `HOME` di-set sendiri sebelum memanggil quickshell.
+
+Catatan praktis: `scp` ke `/usr/local/bin/pwrkeyd` gagal dengan "Failure" kalau
+daemon-nya masih jalan (ETXTBSY), jadi `sv down pwrkeyd` dulu, salin, lalu
+`sv up pwrkeyd`.
