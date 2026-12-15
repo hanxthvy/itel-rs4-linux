@@ -16,6 +16,7 @@ set $menu fuzzel
 
 ### Tampilan (kanagawa)
 set $bg     #1f1f28
+set $wall   /root/wallpapers/wall.jpg
 set $fg     #dcd7ba
 set $accent #7e9cd8
 set $urgent #c34043
@@ -81,7 +82,9 @@ layer_effects "fuzzel" {
 output DSI-1 {
     transform 90
     scale 2
-    bg $bg solid_color
+    # fill: gambar 735x471 ditaruh di layar 1612x720 tanpa distorsi, sisi
+    # yang lebih lebar dipotong
+    bg $wall fill
 }
 
 ### Autostart

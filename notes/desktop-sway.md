@@ -212,3 +212,11 @@ Dua jebakan yang bikin kartunya kosong walau skripnya benar:
 
 Password diketik dari keyboard layar (wvkbd) karena permukaan popover sudah
 `Exclusive` keyboardFocus selama popover terbuka.
+
+## Wallpaper
+
+`/root/wallpapers/wall.jpg`, dipasang dengan `bg $wall fill` di blok
+`output DSI-1`. `fill` = gambar berapa pun rasionya di-scale menutup layar
+1612x720 tanpa distorsi, sisi yang lebih panjang dipotong. Ganti gambarnya cukup
+timpa berkas itu lalu `swaymsg reload` (atau `pkill -x swaybg` dulu kalau
+gambarnya tidak berubah karena di-cache).
