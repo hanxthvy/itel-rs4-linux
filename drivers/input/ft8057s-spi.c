@@ -459,57 +459,52 @@ static void ft_report(struct ft8057s *ts)
 {
 	struct input_dev *input = ts->input;
 	u8 rep[FT_REPORT_LEN] = { };
-	int ret, n, i, slots = 0;
+	int ret, i, cap;
 
 	ret = ft_read(ts, report_reg, rep, min_t(int, report_len, sizeof(rep)));
-	if (ret) {
-		dev_warn_ratelimited(&ts->spi->dev, "report read failed %d\n", ret);
+	if (ret)
 		return;
-	}
 
-	if (dbg_rep)
-		dev_info(&ts->spi->dev, "rep %*phN\n", FT_REPORT_LEN, rep);
+	/* only log a report that actually carries something: the idle answer is
+	 * 90 ff ff ... and printing it 100 times a second floods the console */
+	if (dbg_rep && rep[1] != 0xff)
+		dev_info(&ts->spi->dev, "rep %*phN\n",
+			 min_t(int, report_len, (int)sizeof(rep)), rep);
 
 	/* firmware reloading itself answers 0xEF everywhere */
 	if (rep[1] == 0xef && rep[2] == 0xef && rep[3] == 0xef)
 		return;
 
-	/* point count lives in the low nibble of the second byte, points start
-	 * at offset 2: [flag|xh, xl, id|yh, yl, pressure, area] */
-	n = rep[1] & 0x0f;
-	if (n > FT_MAX_TOUCH)
-		n = FT_MAX_TOUCH;
+	/* Do not gate on the count nibble: the fw reports releases as a single
+	 * point with the count at zero, and dropping those leaves the slots
+	 * stuck down. Walk the points, use the id nibble to know where the
+	 * list ends, and let the event flag decide down/up (vendor logic). */
+	cap = min_t(int, (report_len - 2) / 6, FT_MAX_TOUCH);
+	if (cap <= 0)
+		return;
 
-	for (i = 0; i < n; i++) {
+	for (i = 0; i < cap; i++) {
 		const u8 *t = rep + 2 + i * 6;
 		u8 flag = t[0] >> 6;
-		bool down = flag == 0 || flag == 2;
+		u8 id = t[2] >> 4;
 
-		if ((t[2] >> 4) >= FT_MAX_ID)
+		if (id >= FT_MAX_ID)
 			break;
-		if (!down)
+		if (flag > 2)		/* nothing reported in this slot */
 			continue;
 
-		input_mt_slot(input, slots);
+		input_mt_slot(input, id);
+		if (flag == 1) {	/* up */
+			input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
+			continue;
+		}
 		input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
 		input_report_abs(input, ABS_MT_POSITION_X,
 				 ((t[0] & 0x0f) << 8) | t[1]);
 		input_report_abs(input, ABS_MT_POSITION_Y,
 				 ((t[2] & 0x0f) << 8) | t[3]);
 		input_report_abs(input, ABS_MT_PRESSURE, t[4]);
-		slots++;
 	}
-
-	/* release the slots that the fw no longer reports */
-	for (i = slots; i < FT_MAX_TOUCH; i++) {
-		input_mt_slot(input, i);
-		input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
-	}
-
-	if (n)
-		input_report_key(input, BTN_TOUCH, 1);
-	else
-		input_report_key(input, BTN_TOUCH, 0);
 
 	input_mt_sync_frame(input);
 	input_sync(input);
