@@ -420,8 +420,10 @@ dipindah ke kartu "Pintasan" (tombol petir di bar, popover `shrt`):
 
 - lima tombol workspace -> `swaymsg workspace number N`
 - Melayang -> `miko-float`, Penuh -> `fullscreen toggle`, Tutup -> `kill`
-- Kiri/Atas/Bawah/Kanan -> `focus <arah>`
-- Bagi kiri/atas -> `split h`/`split v`
+
+Tombol fokus (kiri/atas/bawah/kanan) dan split (`split h`/`split v`) sempat ada
+lalu dibuang karena tidak terpakai - di layar sekecil ini jendela hampir selalu
+satu per workspace, jadi tidak ada yang perlu difokus atau dibelah.
 
 Title bar sway tidak punya tombol: dekorasi itu digambar sway sendiri dan tidak
 ada API untuk menaruh tombol di dalamnya. Karena itu tombol tutup/melayang/penuh
