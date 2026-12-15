@@ -82,10 +82,10 @@ layer_effects "fuzzel" {
 
 ### Output
 # Satu panel. Tidak ada wallpaper di mesin ini; warna kanagawa polos.
-# transform 90 = landscape (panelnya aslinya portrait 720x1612), jadi area
-# logisnya 806x360 pada scale 2. Kalau gambarnya terbalik, ganti ke 270.
+# Potret: panel 720x1612 dengan transform 0 dan scale 2 -> area logis 360x806.
+# (Sebelumnya transform 90 untuk landscape 806x360.)
 output DSI-1 {
-    transform 90
+    transform 0
     scale 2
     # fill: gambar 735x471 ditaruh di layar 1612x720 tanpa distorsi, sisi
     # yang lebih lebar dipotong

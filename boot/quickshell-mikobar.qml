@@ -260,6 +260,11 @@ ShellRoot {
 
     // Kartunya seperempat lebar dan setengah tinggi layar, sama seperti di
     // laptop; jadi grid-nya 3 kolom x 2 baris dan pager muncul kalau lebih.
+    // Potret: layar logis 360x806 setelah transform 0 di DSI-1. Kartu yang
+    // dulu dihitung dari lebar layar landscape (25% dan 50%) jadi terlalu
+    // sempit, jadi pembaginya ikut ukuran layar.
+    readonly property bool potret: Quickshell.screens.length > 0
+        && Quickshell.screens[0].width < Quickshell.screens[0].height
     readonly property int appPerPage: 6
     readonly property int appPages: Math.max(1, Math.ceil(root.appFiltered.length / root.appPerPage))
     readonly property int appPage: Math.min(root.appPages - 1, Math.floor(root.appSel / root.appPerPage))
@@ -658,7 +663,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: root.barH + 6
                 // seperempat lebar, setengah tinggi layar (proporsi laptop)
-                width: root.popover === "apps" ? Math.round(popWindow.width * 0.25) : 0
+                width: root.popover === "apps" ? Math.round(popWindow.width * (root.potret ? 0.62 : 0.25)) : 0
                 height: root.popover === "apps" ? Math.round(popWindow.height * 0.5) : 0
                 radius: 12
                 color: "#16161d"
@@ -776,7 +781,7 @@ ShellRoot {
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: 8
                 anchors.bottomMargin: root.barH + 6
-                width: root.popover === "net" ? Math.round(popWindow.width * 0.5) : 0
+                width: root.popover === "net" ? Math.round(popWindow.width * (root.potret ? 0.92 : 0.5)) : 0
                 // tinggi mengikuti isi: header + baris AP (maks 3) + footer,
                 // plus kolom password kalau AP-nya baru
                 height: root.popover === "net"
@@ -921,7 +926,7 @@ ShellRoot {
             Rectangle {
                 id: shrtCard
                 anchors.centerIn: parent
-                width: root.popover === "shrt" ? 330 : 0
+                width: root.popover === "shrt" ? (root.potret ? 336 : 330) : 0
                 height: root.popover === "shrt" ? 190 : 0
                 radius: 14
                 color: "#16161d"

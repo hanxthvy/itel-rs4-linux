@@ -11,10 +11,11 @@
  * tiga jari diubah jadi selisih ukuran dan dikirim ke miko-resize-by, yang
  * menyasar jendela terfokus lewat IPC.
  *
- * Pemetaan sumbu: panel 720x1612 diputar 90 derajat (transform 90) dan diskalakan
- * 2, jadi sumbu X panel jadi sumbu Y logis dan sebaliknya, satu sumbu terbalik:
- *     dx_logis = -dy_panel / 2
- *     dy_logis =  dx_panel / 2
+ * Pemetaan sumbu: sekarang layar potret (transform 0, scale 2), jadi panel
+ * 720x1612 jatuh 1:1 ke area logis 360x806:
+ *     dx_logis = dx_panel / 2
+ *     dy_logis = dy_panel / 2
+ * (Untuk landscape transform 90 rumusnya dx = -dy/2, dy = dx/2.)
  *
  * Satu dan dua jari tidak diapa-apakan.
  */
@@ -108,8 +109,8 @@ int main(int argc, char **argv)
 					ax = ay = 0;
 				}
 			} else {
-				ax += -(cy - py) / 2;
-				ay += (cx - px) / 2;
+				ax += (cx - px) / 2;
+				ay += (cy - py) / 2;
 				px = cx;
 				py = cy;
 

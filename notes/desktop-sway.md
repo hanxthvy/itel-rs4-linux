@@ -507,3 +507,20 @@ membuat pesan berikutnya gagal dengan `storage_unavailable` (doctor menyebut
 (`kill <pid>`, atau `hermes gateway stop`), hapus sisa lock `state.db.*.lock`,
 lalu jalankan `hermes` lagi - `state.db` dibangun ulang otomatis. Jangan hapus
 `state.db` selagi gateway jalan.
+
+
+## Potret
+
+Dulu `output DSI-1 { transform 90; scale 2 }` untuk landscape 806x360. Sekarang
+`transform 0` dengan scale 2 -> area logis 360x806 (potret), tanpa mengubah
+apa pun di hardware: panelnya memang 720x1612 asli potret.
+
+Efek samping yang ikut disetel:
+
+- Kartu popover yang dulu dihitung dari lebar landscape jadi sempit, jadi
+  `potret` (width < height dari `Quickshell.screens[0]`) memilih pembagi lain:
+  drawer 0.62 lebar, kartu wifi 0.92, kartu Pintasan 336 px.
+- `touchresize` memetakan sumbu 1:1 sekarang (`dx/2`, `dy/2`); untuk landscape
+  rumusnya dulu `dx = -dy/2`, `dy = dx/2`.
+- `miko-float` tetap persen dari output, jadi jendela melayang sekarang
+  288x552 di tengah.
