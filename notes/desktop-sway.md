@@ -169,3 +169,18 @@ rendah. Kalau terasa meleset, ubah tabel mV:persen di skrip itu, jangan di QML.
 Register charger bisa dibaca mentah kalau perlu: `i2cget -y 6 0x6b 0x0b`
 (0xb4 di mesin ini - bit 7 = conversion start, datanya tidak dipakai karena
 skalanya tidak jelas).
+
+## Shell (zsh, setelan laptop)
+
+`boot/zshrc` -> `/root/.zshrc` dan `boot/zprofile` -> `/root/.zprofile`, isinya
+sama dengan laptop: kanagawa, history 50k, `setopt` yang sama, completion
+dengan zcompdump cache harian, prompt dua baris (`%n@%m %~` lalu `❯`) plus
+RPROMPT jam, `zsh-autosuggestions` + `zsh-syntax-highlighting`.
+
+Yang dibuang hanya yang tidak ada di HP: kipas ThinkPad, `niri-now`,
+`sway-now`, `vlog`, alias llama.cpp, dan `sway-autostart.sh` di zprofile
+(compositor di sini service runit). Ditambah `alias batt` untuk skrip baterai.
+
+Pasang: `xbps-install -Sy zsh zsh-autosuggestions zsh-syntax-highlighting vim`
+lalu `chsh -s /usr/bin/zsh root`. Alacritty mengambil `$SHELL` dari passwd, jadi
+tidak perlu set apa pun di config terminalnya.

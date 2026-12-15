@@ -1,0 +1,15 @@
+# ~/.zprofile — jalan tiap login shell (zsh)
+#
+# Sama dengan laptop, minus sway-autostart: di HP compositor-nya dijalankan
+# runit (/etc/sv/sway), bukan dari shell.
+
+export PATH="$HOME/.local/bin:$PATH"
+
+if [ -z "$XDG_RUNTIME_DIR" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
+if ! mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null; then
+    export XDG_RUNTIME_DIR="$HOME/.xdg-runtime"
+    mkdir -p "$XDG_RUNTIME_DIR"
+fi
+chmod 700 "$XDG_RUNTIME_DIR"
