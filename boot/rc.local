@@ -1,0 +1,22 @@
+#!/bin/sh
+# Rootfs counterpart of boot/void-init's module loop, installed as /etc/rc.local.
+#
+# Two things are worth knowing before moving this around:
+#
+#   * /etc/runit/1 (this rootfs) does not load any module, and /sbin/init is
+#     runit, not void-init, so nothing else insmods the panel/touch stack.
+#   * /ko on the rootfs is authoritative. boot/init merges the initramfs /ko
+#     with `cp -an` (fill in what is missing, never clobber) on purpose, so a
+#     freshly built .ko dropped in /ko is what actually gets loaded and a stale
+#     one shipped inside the image is ignored.
+#
+# Order matters: the SPI controller first, touch binds to spi0.0.
+for m in spi-mt65xx touch; do
+	[ -e "/ko/$m.ko" ] && insmod "/ko/$m.ko" 2>/dev/null
+done
+
+# CONNSYS: firmware and modules come out of the initramfs (/fw, /ko/connsys);
+# /bin/wifi-up insmods them once the shell is up, never from the initramfs.
+[ -x /bin/wifi-up ] && /bin/wifi-up > /var/log/wifi.log 2>&1 &
+
+exit 0

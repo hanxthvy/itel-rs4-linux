@@ -92,5 +92,21 @@ The report arrives without any interrupt: the EINT (mt-eint 9) arms
 intermittently and then stays silent, so the driver polls the report register
 every 8 ms. `poll=0` restores the interrupt path.
 
-Boot: the module ships in the initramfs as `/ko/touch.ko` and `void-init`
-loads `spi-mt65xx` then `touch`. No rc.local needed, and it survives a reboot.
+Boot: the modules ship in the initramfs as `/ko/touch.ko` and /etc/rc.local
+(nothing on this rootfs loads modules otherwise) insmods `spi-mt65xx` then
+`touch` with no parameters at all - polling is the driver default now.
+Verified after a cold boot: `ft8057s_spi` loaded, event1 present, backlight up,
+three taps read as tracking ids 0/1/2 with coordinates and BTN_TOUCH cycling.
+
+`/ko` on the rootfs wins over the copy inside the initramfs: boot/init merges
+with `cp -an` on purpose, so a stale module packed into the image does not
+come back to life after a rebuild. Drop a new .ko in /ko, reboot, done.
+
+Flashing: boot_a can be written from the running system, no fastboot needed -
+`dd if=boot.img of=/dev/disk/by-partlabel/boot_a bs=1M conv=fsync`. It is not
+the mounted rootfs, so nothing in the live system is disturbed; the new image
+takes effect at the next boot. Reaching fastboot from Linux does not work on
+this unit: LK ignores a `boot-fastboot` command in /misc, and the TOPRGU
+reboot-mode register (0x10007024, mask 0x0f) reads back unchanged after a
+`devmem` write, so that path is write-protected. Keep a copy of the previous
+boot_a before writing.
