@@ -916,7 +916,7 @@ ShellRoot {
                 id: shrtCard
                 anchors.centerIn: parent
                 width: root.popover === "shrt" ? 330 : 0
-                height: root.popover === "shrt" ? 246 : 0
+                height: root.popover === "shrt" ? 146 : 0
                 radius: 14
                 color: "#16161d"
                 border.width: 1
@@ -995,77 +995,60 @@ ShellRoot {
                         }
                     }
 
-                    // aksi jendela
-                    Repeater {
-                        model: [
-                            [
+                    // aksi jendela yang dipakai sehari-hari
+                    Row {
+                        x: 12
+                        spacing: 6
+
+                        Repeater {
+                            model: [
                                 { g: 0xF0D8, t: "Melayang", c: "exec /usr/local/bin/miko-float" },
                                 { g: 0xF0650, t: "Penuh", c: "fullscreen toggle" },
                                 { g: 0xF0156, t: "Tutup", c: "kill" }
-                            ],
-                            [
-                                { g: 0xF0A68, t: "Kiri", c: "focus left" },
-                                { g: 0xF0A69, t: "Atas", c: "focus up" },
-                                { g: 0xF0A6A, t: "Bawah", c: "focus down" }
-                            ],
-                            [
-                                { g: 0xF0009, t: "Sebelah", c: "split h" },
-                                { g: 0xF0008, t: "Tumpuk", c: "split v" },
-                                { g: 0xF01B5, t: "Kanan", c: "focus right" }
                             ]
-                        ]
 
-                        delegate: Row {
-                            id: shrtRow
-                            required property var modelData
-                            x: 12
-                            spacing: 6
+                            delegate: Rectangle {
+                                id: actBtn
+                                required property var modelData
+                                width: 100
+                                height: 40
+                                radius: 8
+                                color: actArea.containsMouse ? "#26263a" : "#1f1f28"
 
-                            Repeater {
-                                model: shrtRow.modelData
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 1
 
-                                delegate: Rectangle {
-                                    id: actBtn
-                                    required property var modelData
-                                    width: 100
-                                    height: 40
-                                    radius: 8
-                                    color: actArea.containsMouse ? "#26263a" : "#1f1f28"
-
-                                    Column {
-                                        anchors.centerIn: parent
-                                        spacing: 1
-
-                                        Text {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            text: String.fromCodePoint(actBtn.modelData.g)
-                                            color: actBtn.modelData.t === "Tutup" ? "#c34043" : "#7e9cd8"
-                                            font.family: root.mono
-                                            font.pixelSize: 13
-                                        }
-
-                                        Text {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            text: actBtn.modelData.t
-                                            color: actBtn.modelData.t === "Tutup" ? "#c34043" : "#dcd7ba"
-                                            font.family: root.mono
-                                            font.pixelSize: 10
-                                        }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: String.fromCodePoint(actBtn.modelData.g)
+                                        color: actBtn.modelData.t === "Tutup" ? "#c34043" : "#7e9cd8"
+                                        font.family: root.mono
+                                        font.pixelSize: 13
                                     }
 
-                                    MouseArea {
-                                        id: actArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        onClicked: {
-                                            Quickshell.execDetached(["swaymsg", actBtn.modelData.c]);
-                                            root.popover = "";
-                                        }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: actBtn.modelData.t
+                                        color: actBtn.modelData.t === "Tutup" ? "#c34043" : "#dcd7ba"
+                                        font.family: root.mono
+                                        font.pixelSize: 10
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: actArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: {
+                                        Quickshell.execDetached(["swaymsg", actBtn.modelData.c]);
+                                        root.popover = "";
                                     }
                                 }
                             }
                         }
                     }
+
                 }
             }
 
