@@ -518,7 +518,9 @@ ShellRoot {
             anchors.left: true
             anchors.right: true
             implicitHeight: root.barH
-            color: root.bg
+            // wallpaper jadi latar bar, tapi digelapkan sedikit: teks bar
+            // berwarna terang dan akan hilang di atas wallpaper terang
+            color: Qt.rgba(0.12, 0.12, 0.16, 0.55)
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: root.barH
             // Overlay, bukan Top: jendela fullscreen digambar di atas layer Top,

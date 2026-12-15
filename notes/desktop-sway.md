@@ -416,6 +416,17 @@ mengecilkan deko melainkan membuat teksnya terpotong. Perubahan juga baru
 terbaca setelah `swaymsg reload` selesai - kalau config ditulis setengah jadi,
 sway menampilkan nag error dan deko sempat terbaca 0.
 
+## Bar di atas wallpaper
+
+Bar dulu berlatar solid `#1f1f28`, jadi wallpaper tertimbun di bagian bawah
+layar. Sekarang latarnya transparan dengan selubung gelap
+`Qt.rgba(0.12, 0.12, 0.16, 0.55)`: wallpaper tembus, tapi teks bar yang berwarna
+terang tetap terbaca (tanpa selubung, teks `#dcd7ba` hilang di atas wallpaper
+terang - wallpaper Hu Tao di sini didominasi krem).
+
+Catatan: `exclusionMode: Normal` + `exclusiveZone: barH` tetap dipertahankan
+supaya jendela tidak menutupi bar, hanya warnanya yang dibuat tembus pandang.
+
 ## Bar tetap terlihat saat fullscreen
 
 Bar dulu `WlrLayer.Top`, dan jendela fullscreen digambar di atas layer itu -
