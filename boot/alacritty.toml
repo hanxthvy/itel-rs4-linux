@@ -1,0 +1,13 @@
+# Alacritty di HP: output DSI-1 jalan di scale 2 (720x1612 fisik -> 806x360
+# logis saat landscape), jadi ukuran font bawaan 11 pt tampil dua kali lebih
+# besar di layar. 8 pt sudah setara terminal laptop.
+[font]
+size = 8.0
+
+[window]
+padding = { x = 4, y = 4 }
+dynamic_padding = true
+decorations = "none"
+
+[scrolling]
+history = 5000

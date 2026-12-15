@@ -32,27 +32,6 @@ ShellRoot {
 
     // ---------- data statistik (sama persis dengan laptop) ----------
     Process {
-        id: cpuProc
-        command: ["sh", "-c", "top -bn1 | grep 'Cpu(s)' | awk '{print $2}' | cut -d'%' -f1"]
-        stdout: StdioCollector {
-            id: cpuOut
-        }
-    }
-    Process {
-        id: ramProc
-        command: ["sh", "-c", "free -h | grep Mem | awk '{print $3}' | sed 's/Gi/GB/'"]
-        stdout: StdioCollector {
-            id: ramOut
-        }
-    }
-    Process {
-        id: tempProc
-        command: ["sh", "-c", "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null | awk '{printf \"%.0f\", $1/1000}' || echo 0"]
-        stdout: StdioCollector {
-            id: tempOut
-        }
-    }
-    Process {
         id: netProc
         command: ["sh", "-c", "cat /sys/class/net/wlan0/operstate 2>/dev/null || echo down"]
         stdout: StdioCollector {
@@ -65,9 +44,6 @@ ShellRoot {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            if (!cpuProc.running) cpuProc.running = true;
-            if (!ramProc.running) ramProc.running = true;
-            if (!tempProc.running) tempProc.running = true;
             if (!netProc.running) netProc.running = true;
         }
     }
@@ -353,18 +329,6 @@ ShellRoot {
                     height: 1
                 }
 
-                NumText {
-                    label: String.fromCodePoint(0xF035B) + " " + (cpuOut.text.trim() || "0") + "%"
-                    padRight: 16
-                }
-                NumText {
-                    label: String.fromCodePoint(0xF04C5) + " " + (ramOut.text.trim() || "0")
-                    padRight: 16
-                }
-                NumText {
-                    label: " " + (tempOut.text.trim() || "0") + "\u00b0C"
-                    padRight: 16
-                }
             }
 
             // kanan: terminal, keyboard, wifi, jam
