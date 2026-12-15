@@ -404,14 +404,20 @@ yang tersentuh. Flag yang benar adalah `--non-exclusive`.
 Diverifikasi dengan mengukur rect jendela sebelum/sesudah keyboard dibuka-tutup:
 329 -> 329 -> 329 (dulu 329 -> 129 -> 329).
 
-## Hitbox resize
+## Hitbox resize: tidak bisa dipisah dari tebal border
 
-Sway tidak punya area resize tak terlihat: yang bisa dipegang persis selebar
-border. Jadi border ditebalkan 2x (`default_border pixel 4`,
-`default_floating_border normal 4`, dan `border normal/pixel 4` di `miko-float`
-karena aturan border hanya berlaku untuk jendela baru), tapi warnanya dibuat
-gelap (`client.focused` border `$inact`) supaya tidak jadi bingkai biru tebal.
-Penanda fokus pindah ke field indikator: `$accent` di kolom kelima.
+Sway tidak punya area resize tak terlihat; yang bisa dipegang persis selebar
+border. Beberapa percobaan dilakukan dan semuanya tidak memuaskan:
+
+- border 6 px + warna gelap -> tetap terlihat seperti bingkai tebal
+- border 6 px + warna transparan (`#7e9cd800`) -> border hilang sama sekali
+- border 6 px hanya saat fokus -> sway tetap menggambar border untuk jendela
+  tidak fokus kalau warnanya transparan, jadi tidak ada bedanya
+
+Akhirnya dikembalikan ke semula: `default_border pixel 2`,
+`default_floating_border normal 2`, dan `client.focused` memakai aksen penuh.
+Kalau resize perlu lebih mudah, jalannya bukan border melainkan perintah
+`resize grow/shrink` dari keyboard atau kartu.
 
 ## Tinggi title bar
 

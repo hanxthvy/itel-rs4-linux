@@ -33,17 +33,12 @@ smart_borders on
 # swayfx: animasi buka/tutup window (macOS-ish fade), 0 = mati
 animation_duration_ms 180
 
-# Hitbox resize di sway persis selebar border, tidak ada area tak terlihat
-# terpisah. Jadi border ditebalkan 2x (4 px) supaya pinggirnya gampang dipegang,
-# tapi warnanya dibuat gelap senada latar - yang menandai fokus sekarang garis
-# indikator tipis di dalamnya (field indikator client.focused), bukan bingkai
-# biru tebal.
-default_border pixel 4
+default_border pixel 2
 # Jendela melayang pakai title bar bawaan sway (bukan digambar quickshell):
 # bisa diseret untuk memindahkan jendela.
-default_floating_border normal 4
+default_floating_border normal 2
 
-client.focused          $inact $inact $fg     $accent $accent
+client.focused          $accent $accent $bg    $accent $accent
 client.focused_inactive $inact $inact $fg     $inact $inact
 client.unfocused        $inact $inact $fg     $inact $inact
 client.urgent           $urgent $urgent $fg   $urgent $urgent
