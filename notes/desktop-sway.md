@@ -499,3 +499,11 @@ setelah verifikasi dihapus supaya HP mulai bersih.
 
 Verifikasi: `hermes chat -q` di HP menjawab lewat 9router (model frontend_dev),
 `hermes config get model.default` = frontend_dev, dan `USER.md` termuat.
+
+Jebakan: `hermes chat` menyalakan gateway sesi (`--sessions-only --idle-exit`)
+yang memegang WAL `state.db`. Menghapus `state.db` selagi gateway itu hidup
+membuat pesan berikutnya gagal dengan `storage_unavailable` (doctor menyebut
+"retired WAL generation held by PID ..."). Perbaikannya: matikan gateway
+(`kill <pid>`, atau `hermes gateway stop`), hapus sisa lock `state.db.*.lock`,
+lalu jalankan `hermes` lagi - `state.db` dibangun ulang otomatis. Jangan hapus
+`state.db` selagi gateway jalan.
