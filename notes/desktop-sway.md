@@ -404,20 +404,25 @@ yang tersentuh. Flag yang benar adalah `--non-exclusive`.
 Diverifikasi dengan mengukur rect jendela sebelum/sesudah keyboard dibuka-tutup:
 329 -> 329 -> 329 (dulu 329 -> 129 -> 329).
 
-## Hitbox resize: tidak bisa dipisah dari tebal border
+## Resize dengan tiga jari
 
-Sway tidak punya area resize tak terlihat; yang bisa dipegang persis selebar
-border. Beberapa percobaan dilakukan dan semuanya tidak memuaskan:
+Hitbox resize di sway persis selebar border, jadi memperbesar area pegang selalu
+berarti menebalkan garisnya. Jalan keluarnya bukan border: `touchresize`
+(`tools/touchresize.c` -> `/usr/local/bin/touchresize`, service runit
+`touchresize`) membaca multi-touch dari panel dan, begitu tiga jari bergerak
+lebih dari 24 px, menyuntikkan Super + tombol kanan + gerak relatif lewat uinput.
+Sway melihatnya sebagai $mod+klik kanan lalu geser, jadi jendela berubah ukuran
+tanpa border disentuh.
 
-- border 6 px + warna gelap -> tetap terlihat seperti bingkai tebal
-- border 6 px + warna transparan (`#7e9cd800`) -> border hilang sama sekali
-- border 6 px hanya saat fokus -> sway tetap menggambar border untuk jendela
-  tidak fokus kalau warnanya transparan, jadi tidak ada bedanya
+Sama seperti percobaan dua jari sebelumnya: kursor dipindah dulu ke titik jari
+(`swaymsg seat - cursor set py/2 px/2`), dan jendela dipastikan melayang
+(`floating enable`) karena resize hanya berlaku untuk jendela melayang.
 
-Akhirnya dikembalikan ke semula: `default_border pixel 2`,
-`default_floating_border normal 2`, dan `client.focused` memakai aksen penuh.
-Kalau resize perlu lebih mudah, jalannya bukan border melainkan perintah
-`resize grow/shrink` dari keyboard atau kartu.
+Jalur suntikan diverifikasi di perangkat: `touchresize --test` mengubah rect
+alacritty 644x240 -> 743x334 dengan border tetap 2 px.
+
+Catatan lama: percobaan menebalkan border (6 px, warna gelap, lalu transparan,
+lalu hanya saat fokus) semuanya buruk dan sudah dibatalkan.
 
 ## Tinggi title bar
 

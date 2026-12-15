@@ -1,0 +1,5 @@
+#!/bin/sh
+# runit service: /etc/sv/touchresize/run
+# Tiga jari digeser = atur ukuran jendela (lihat tools/touchresize.c).
+exec 2>&1
+exec /usr/local/bin/touchresize /dev/input/event1
