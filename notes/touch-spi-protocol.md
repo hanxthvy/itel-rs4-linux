@@ -36,3 +36,25 @@ Register use:
 Firmware file: `ft8057s_dpt_fw.bin` is 258048 bytes and contains several
 images; the first (used) is header at 0x100 (pram 64396, dram 4196) and
 images repeat at 0x15000 / 0x2a000.
+
+## Breakthrough (last capture of the session)
+
+With `rlen` at its default 32 and the poller on, the report read DOES answer
+real data:
+
+    90 00 41 98 03 91 00 00 ff ff ...
+
+    buf[1] = 0x00        -> 0 points in the count nibble
+    point at offset 2    -> flag 0x41>>6 = 1 (UP), x = 0x198 = 408,
+                            y = 0x391 = 913
+
+Earlier 62 byte reads always came back `90 ff ff ...`, so the length matters:
+the chip evidently serves a different (15/32 byte) layout, not the 62 byte
+"mode 2" one.
+
+That read is an UP event with a count nibble of 0, which exposes a bug in my
+parser: `ft_report()` gates every point on `i < n`, so a release point is
+dropped and the input slots are never cleared. The vendor loop does not gate
+on the count at all -- it walks the points, uses the id nibble to stop, and
+lets the flag decide down/up. Fix that before anything else next session; it
+is likely the whole remaining distance.
