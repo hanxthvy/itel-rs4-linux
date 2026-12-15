@@ -125,3 +125,24 @@ bar bawah, satu titik workspace biru, "wlan up 23:52").
 - `sway --validate` tidak bisa dipakai memeriksa config di mesin ini: ia
   mencoba membuka seat dan kalah dari sway yang sedang jalan. Untuk validasi,
   jalankan sesi sementara dengan `WLR_BACKENDS=headless`.
+
+## Drawer aplikasi (sama seperti laptop)
+
+Kartu popover dari mikobar, ukurannya seperempat lebar dan setengah tinggi
+layar seperti di laptop, grid 3 kolom x 2 baris, dan tanpa header (judul
+"Aplikasi" dibuang atas permintaan). Permukaannya **tidak** pakai `visible:` -
+window popover selalu ter-map dengan `mask: Region { item: popInput }` yang
+jadi 0x0 saat tertutup, jadi sentuhan lewat ke bar saat drawer tutup, dan
+animasi masuknya tetap jalan. Ini yang bikin drawer sempat tidak muncul sama
+sekali waktu window-nya baru dibuat saat popover dibuka.
+
+Ikon aplikasi butuh dua hal, dan keduanya absen di rootfs ini:
+
+- **qt6-svg**, kalau tidak ikon .svg tidak bisa dimuat sama sekali.
+- **`/usr/share/icons/hicolor/index.theme` tidak ada**, jadi `QIcon::fromTheme`
+  tidak menemukan apa pun di hicolor dan semua ikon jadi kotak-kotak ungu.
+  Isi dengan daftar `Directories=` (48/64/128/256/scalable apps) - setelah itu
+  `Alacritty.png` di tiga ukuran langsung terbaca.
+
+`quickshell ipc` juga perlu `-c mikobar`; tanpa itu ia mencari konfigurasi
+"default" dan gagal dengan "Could not find default config directory".

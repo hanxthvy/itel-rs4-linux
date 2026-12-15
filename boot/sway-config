@@ -21,7 +21,7 @@ set $accent #7e9cd8
 set $urgent #c34043
 set $inact  #2a2a37
 
-font pango:DejaVu Sans Mono 11
+font pango:CaskaydiaCove Nerd Font 10
 
 gaps inner 5
 gaps outer 10
