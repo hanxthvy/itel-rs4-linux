@@ -24,12 +24,12 @@ if [ "$fl" = "auto_off" ]; then
 	read -r w h <<EOF
 $(swaymsg -t get_outputs | jq -r 'first(.[] | select(.focused)) | "\(.rect.width) \(.rect.height)"')
 EOF
-	swaymsg "[con_id=$id] floating enable, border normal 2" >/dev/null
+	swaymsg "[con_id=$id] floating enable, border normal 4" >/dev/null
 	# jeda kecil: resize yang datang terlalu cepat masih dihitung untuk ukuran
 	# tiling, sehingga jendelanya tetap selebar layar
 	sleep 0.2
 	swaymsg "[con_id=$id] resize set width $((w * 8 / 10)) height $((h * 7 / 10))" >/dev/null
 	swaymsg "[con_id=$id] move position center" >/dev/null
 else
-	swaymsg "[con_id=$id] floating disable, border pixel 2" >/dev/null
+	swaymsg "[con_id=$id] floating disable, border pixel 4" >/dev/null
 fi
