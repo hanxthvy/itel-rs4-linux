@@ -44,11 +44,12 @@ def read(path, default=""):
 CSS = b"""
 window { background-color: #f5f5f7; }
 label { color: #1d1d1f; font-size: 14px; }
-.title { font-size: 24px; font-weight: 600; }
-.headline { font-size: 19px; font-weight: 600; }
-.lead { font-size: 17px; }
-.dim { color: #7a7a7a; font-size: 12px; }
-.body-dim { color: #7a7a7a; font-size: 14px; }
+.title { color: #1d1d1f; font-size: 24px; font-weight: 600; }
+.headline { color: #1d1d1f; font-size: 19px; font-weight: 600; }
+.lead { color: #1d1d1f; font-size: 17px; }
+.dim { color: #6e6e73; font-size: 12px; }
+.body-dim { color: #6e6e73; font-size: 14px; }
+.value { color: #1d1d1f; font-size: 14px; }
 
 .card { background-color: #ffffff; border: 1px solid #e0e0e0;
         border-radius: 18px; }
@@ -103,6 +104,7 @@ class Settings(Gtk.Window):
         self.set_default_size(760, 350)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_decorated(False)
+        self._bright_src = 0
         self.connect("destroy", Gtk.main_quit)
 
         css = Gtk.CssProvider()
@@ -110,12 +112,11 @@ class Settings(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(
             self.get_screen(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        self.stack = Gtk.Stack()
-        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         pages = [("Tampilan", self.page_screen()),
                  ("Jaringan", self.page_net()),
                  ("Daya", self.page_power()),
                  ("Sistem", self.page_sys())]
+        self.pages = {}
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0,
                        margin_top=18, margin_bottom=16,
@@ -125,20 +126,36 @@ class Settings(Gtk.Window):
         chips = Gtk.Box(spacing=8, margin_top=12, margin_bottom=14)
         self.chips = []
         for name, page in pages:
-            self.stack.add_named(page, name)
             b = Gtk.Button(label=name)
             b.get_style_context().add_class("chip")
             b.connect("clicked", lambda _w, n=name: self.show_page(n))
             chips.pack_start(b, False, False, 0)
             self.chips.append((name, b))
         root.pack_start(chips, False, False, 0)
-        root.pack_start(self.stack, True, True, 0)
+
+        # Hanya satu halaman tampil sekaligus. Gtk.Stack sempat membuat tata
+        # letak kacau (isi halaman menumpuk di pojok kiri), jadi cukup
+        # show/hide di box biasa.
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.body.set_vexpand(True)
+        self.body.set_hexpand(True)
+        for name, page in pages:
+            page.set_vexpand(True)
+            page.set_hexpand(True)
+            self.body.pack_start(page, True, True, 0)
+            self.pages[name] = page
+        root.pack_start(self.body, True, True, 0)
 
         self.add(root)
-        self.show_page("Tampilan")
+        start = "Tampilan"
+        for a in sys.argv[1:]:
+            if a in [n for n, _ in pages]:
+                start = a
+        self.show_page(start)
 
     def show_page(self, name):
-        self.stack.set_visible_child_name(name)
+        for n, page in self.pages.items():
+            page.set_visible(n == name)
         for n, b in self.chips:
             ctx = b.get_style_context()
             if n == name:
@@ -178,11 +195,18 @@ class Settings(Gtk.Window):
         outer.pack_start(c1, False, False, 0)
 
         c2 = self.card()
-        self.maxb = int(read(BL + "/max_brightness", "4095") or 4095)
-        c2.pack_start(self.row("Kecerahan layar"), False, False, 0)
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10,
-                                              self.maxb, 32)
-        self.scale.set_value(int(read(BL + "/brightness", "0") or 0))
+        head = Gtk.Box(spacing=8)
+        head.pack_start(self.row("Kecerahan layar"), True, True, 0)
+        self.bright_val = label("", "value")
+        head.pack_start(self.bright_val, False, False, 0)
+        c2.pack_start(head, False, False, 0)
+
+        # 2..100 persen: nilai 0 mematikan panel (DCS 0x51 = hitam total)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 2,
+                                              100, 1)
+        cur = int(run(["/usr/local/bin/miko-bright"])[1] or 60)
+        self.scale.set_value(max(2, min(100, cur)))
+        self.bright_val.set_text("%d%%" % self.scale.get_value())
         self.scale.set_draw_value(False)
         self.scale.connect("value-changed", self.on_bright)
         c2.pack_start(self.scale, False, False, 0)
@@ -190,11 +214,18 @@ class Settings(Gtk.Window):
         return outer
 
     def on_bright(self, scale):
-        try:
-            with open(BL + "/brightness", "w") as f:
-                f.write(str(int(scale.get_value())))
-        except OSError:
-            pass
+        pct = int(scale.get_value())
+        self.bright_val.set_text("%d%%" % pct)
+        # Satu tulisan per 180 ms: menulis DCS 0x51 berpuluh kali per detik
+        # membuat panel berkedip.
+        if self._bright_src:
+            GLib.source_remove(self._bright_src)
+        self._bright_src = GLib.timeout_add(180, self._apply_bright, pct)
+
+    def _apply_bright(self, pct):
+        self._bright_src = 0
+        run(["/usr/local/bin/miko-bright", str(pct)])
+        return False
 
     # ---------- Jaringan ----------
     def page_net(self):
@@ -271,8 +302,10 @@ class Settings(Gtk.Window):
                           margin_start=20, margin_end=20)
             row.pack_start(self.row(ssid, " · ".join(tags) or None), True, True,
                            0)
-            row.pack_start(label("%s%%" % n.get("signal", "?"), "dim"), False,
-                           False, 0)
+            sig = label("%s%%" % n.get("signal", "?"), "dim")
+            sig.set_size_request(44, -1)
+            sig.set_xalign(1.0)
+            row.pack_start(sig, False, False, 0)
             b = Gtk.Button(label="Sambung")
             b.get_style_context().add_class("ghost")
             b.connect("clicked", lambda _w, s=n: self.connect_net(s))
@@ -369,12 +402,15 @@ class Settings(Gtk.Window):
                             "free -m | awk 'NR==2{print $3\" MB / \"$2\" MB\"'"])[1]),
             ("Uptime", run(["uptime"])[1]),
             ("Repo paket", read("/etc/xbps.d/00-repository-main.conf")
-             .replace("repository=", "")),
+             .replace("repository=", "").replace("https://", "").rstrip("/")),
         ]
         grid = Gtk.Grid(column_spacing=20, row_spacing=8)
         for i, (k, v) in enumerate(rows):
             grid.attach(label(k, "body-dim"), 0, i, 1, 1)
-            grid.attach(label(v), 1, i, 1, 1)
+            val = label(v, "value", wrap=True)
+            val.set_max_width_chars(46)
+            val.set_hexpand(True)
+            grid.attach(val, 1, i, 1, 1)
         card.pack_start(grid, False, False, 0)
         outer.pack_start(card, False, False, 0)
 

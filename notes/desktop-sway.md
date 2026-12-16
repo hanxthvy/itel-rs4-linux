@@ -617,3 +617,22 @@ judul 600 / badan 400. Tidak ada token warna kedua.
 Catatan: `swaymsg 'output ... transform ...'` dan aksi lain dijalankan sebagai
 proses anak; jangan jalankan app ini dari dalam quickshell dengan
 `execDetached` tanpa PATH, sudah dibungkus PATH sendiri di skrip.
+
+## Ganti wifi harus instan
+
+Dua penyebab "wifi tersambung tapi harus nunggu lama":
+
+1. `mikowifi` menunggu asosiasi dengan poll 0,5 s dan meminta DHCP sebelum AP
+   benar-benar COMPLETED. Sekarang poll 0,2 s, daemon dhcpcd dipastikan hidup
+   (`sv start dhcpcd` kalau tidak ada prosesnya), dan lease lama dibuang dengan
+   `ip addr flush` - **bukan** `dhcpcd -k`, karena `-k` mematikan daemon dan
+   `-n` sesudahnya tidak ada yang menerima.
+2. Akar yang sebenarnya: `dhcpcd.conf` tidak punya entri `interface wlan0`.
+   Driver wifi MediaTek memicu `carrier lost - roaming` / `carrier acquired`
+   berulang tepat setelah asosiasi, dan ARP probe dhcpcd ("probing address
+   192.168.1.x") selalu dibatalkan oleh roaming itu - lease tidak pernah
+   dipasang walau AP sudah ACK. Tambahan `/etc/dhcpcd.conf`
+   (`boot/dhcpcd-wlan0.conf`): `interface wlan0` + `noarp`.
+
+Terukur sebelum/sesudah (kasir <-> Hanzu): 32,6 s / 32,9 s -> 3,4 s / 0,7 s,
+dua-duanya langsung ping 1.1.1.1 0% loss.

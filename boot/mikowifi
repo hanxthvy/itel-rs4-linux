@@ -24,36 +24,58 @@ current_ssid() {
     W status | sed -n 's/^ssid=//p' | head -1
 }
 
-# Tunggu asosiasi selesai dulu, baru minta DHCP.
+# Tunggu asosiasi selesai dulu, baru minta DHCP - tapi secepat mungkin.
 #
 # Sebelumnya `dhcpcd -n` dipanggil tepat setelah select_network, saat wpa
 # masih SCANNING/ASSOCIATING: permintaannya jatuh ke AP lama atau tidak ada
 # lease sama sekali, dan karena tidak ada percobaan ulang, wifi tampak
-# tersambung tapi tidak punya IP - persis gejala "unreachable setelah ganti
-# wifi". Sekarang: tunggu wpa_state=COMPLETED, minta lease beberapa kali, dan
-# kalau tetap kosong restart service dhcpcd.
+# tersambung tapi tidak punya IP - gejala "unreachable setelah ganti wifi".
+#
+# Sekarang: tunggu wpa_state=COMPLETED dengan poll 0,2 detik, minta lease
+# segera setelah itu, dan poll IP juga 0,2 detik. Satu kali ganti AP biasanya
+# selesai 2-4 detik, bukan belasan.
 dhcp_up() {
     i=0
-    while [ $i -lt 24 ]; do
+    while [ $i -lt 75 ]; do
         W status | grep -q "wpa_state=COMPLETED" && break
-        sleep 0.5
+        sleep 0.2
         i=$((i + 1))
     done
+
+    # kalau daemon dhcpcd tidak jalan (mis. habis restart), -n tidak ada
+    # gunanya; hidupkan dulu lewat service.
+    pgrep -f "dhcpcd.*$IF" >/dev/null 2>&1 || sv start dhcpcd >/dev/null 2>&1
+
     i=0
-    while [ $i -lt 3 ]; do
+    while [ $i -lt 6 ]; do
         dhcpcd -n "$IF" >/dev/null 2>&1
-        sleep 2
-        ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && return 0
+        j=0
+        while [ $j -lt 15 ]; do
+            ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && return 0
+            sleep 0.2
+            j=$((j + 1))
+        done
         i=$((i + 1))
     done
+
     sv restart dhcpcd >/dev/null 2>&1
     i=0
-    while [ $i -lt 16 ]; do
-        sleep 0.5
+    while [ $i -lt 50 ]; do
         ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && return 0
+        sleep 0.2
         i=$((i + 1))
     done
     return 1
+}
+
+# Buang lease lama sebelum pindah AP. Tanpa ini `ip addr` masih menampilkan IP
+# dari AP sebelumnya, jadi dhcp_up langsung menganggap "sudah dapat IP" padahal
+# itu IP basi yang tidak bisa dipakai.
+drop_lease() {
+    # Hanya alamat yang dibuang. Jangan pakai `dhcpcd -k`: itu menghentikan
+    # daemon-nya, sehingga `dhcpcd -n` sesudahnya tidak ada yang menerima
+    # perintah dan lease baru tidak pernah datang.
+    ip addr flush dev "$IF" >/dev/null 2>&1
 }
 
 cmd_list() {
@@ -110,6 +132,7 @@ connect)
     [ -z "$2" ] && { echo "error: butuh SSID"; exit 1; }
     nid=$(W list_networks | awk -F'\t' -v s="$2" '$2 == s {print $1; exit}')
     [ -z "$nid" ] && { echo "error: profil tidak tersimpan, butuh password"; exit 1; }
+    drop_lease
     W select_network "$nid" >/dev/null
     W enable_network "$nid" >/dev/null
     dhcp_up
@@ -127,6 +150,7 @@ connect-psk)
             W set_network "$nid" key_mgmt NONE >/dev/null
         fi
     fi
+    drop_lease
     W select_network "$nid" >/dev/null
     W enable_network "$nid" >/dev/null
     W save_config >/dev/null
