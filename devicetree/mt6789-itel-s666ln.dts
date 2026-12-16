@@ -54,7 +54,7 @@
 		/* marker: if this shows up in /proc/device-tree, the kernel is
 		 * running the DTB built from this file and not the vendor's */
 		void,dtb = "repo";
-		bootargs = "console=tty0 loglevel=7 rdinit=/init panic=10 clk_ignore_unused pd_ignore_unused arm64.nomte ramoops.mem_address=0x48090000 ramoops.mem_size=0xcf000 ramoops.record_size=0x10000 ramoops.console_size=0x40000 vt.global_cursor_default=0";
+		bootargs = "console=tty0 console=ttyGS0 loglevel=8 rdinit=/init panic=10 softlockup_panic=1 hardlockup_panic=1 clk_ignore_unused pd_ignore_unused arm64.nomte vt.global_cursor_default=0";
 		atag,boot = <0x10000000 0x2080041 0x00 0x2000000>;
 		atag,chipid = <0x18000000 0x8120000 0x8a0000 0xca0000 0x00>;
 		atag,masp = <0x58000000 0x66080041 0x11000000 0x22000000 0x00 0x00 0x46be1a9a 0x939bac1e 0x84107e 0xfb18ab69 0x31413532 0x41333637 0x43423132 0x43343538 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00>;
@@ -94,9 +94,17 @@
 			linux,cma-default;
 		};
 
-		pstore@48090000 {
+		/* Ramoops didaftarkan lewat DT saja. Kalau parameter cmdline
+		 * ( ikut dipasang, driver mendaftar dari
+		 * parameter lebih dulu lalu probe DT gagal -EINVAL, dan pstore
+		 * berakhir kosong tanpa satu pun catatan crash. */
+		ramoops@48090000 {
+			compatible = "ramoops";
 			reg = <0 0x48090000 0 0xe0000>;
 			no-map;
+			record-size = <0x10000>;
+			console-size = <0x40000>;
+			pmsg-size = <0x20000>;
 		};
 
 		/* LK scans out of the display pool at 0xfb000000 (verified on the
@@ -1309,6 +1317,15 @@
 		monitored-battery = <&battery>;
 		status = "okay";
 	};
+
+	/* speaker smart PA, sama seperti stock DT (richtek,rt5512 @ i2c6 0x5c) */
+	spk: speaker_amp@5c {
+		compatible = "richtek,rt5512";
+		#sound-dai-cells = <0>;
+		reg = <0x5c>;
+		sound-name-prefix = "Left";
+		status = "okay";
+	};
 };
 
 &i2c7 {
@@ -1776,4 +1793,43 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&ctp_pins_eint_as_int>;
 	};
+};
+
+/* AFE MT6789 + codec MT6358/MT6366 (PMIC). Machine driver mt6789-mt6366 menyalin
+ * node ini ke dai_link platform dan mengambil codec dari child speaker-codec.
+ */
+/* Audio dimatikan sementara: node afe_sound membawa 50 clock yang bikin
+ * kernel hang sebelum USB gadget hidup, jadi tidak ada log sama sekali.
+ * Nyalakan lagi satu per satu setelah boot terbukti stabil.
+ */
+&afe_sound {
+	status = "okay";
+};
+
+/ {
+	sound: sound {
+		compatible = "mediatek,mt6789-mt6366-sound";
+		mediatek,platform = <&afe_sound>;
+		status = "okay";
+
+		mediatek,spk-i2s = <3 0>;
+
+		mediatek,speaker-codec {
+			sound-dai = <&spk>;
+		};
+	};
+};
+
+/*
+ * Tombol volume: KPD matrix. vendor dtbo: hw-map-num = 72 (8x9),
+ * hw-init-map[0] = 0x72 (KEY_VOLUMEDOWN), [1] = 0x73 (KEY_VOLUMEUP).
+ * Mainline mt6779-keypad menghitung row = key/9, col = key%9, jadi
+ * keduanya jatuh di row 0 col 0 dan row 0 col 1.
+ */
+&keypad {
+	status = "okay";
+	keypad,num-rows = <8>;
+	keypad,num-columns = <9>;
+	linux,keymap = <0x00000072 0x00000173>;
+	debounce-delay-ms = <16>;
 };

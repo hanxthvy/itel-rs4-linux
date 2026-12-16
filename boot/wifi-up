@@ -29,8 +29,17 @@ for m in $MODS; do
 	[ -e "$D/$m.ko" ] || continue
 	lsmod 2>/dev/null | grep -q "^$m " && continue
 	if ! insmod "$D/$m.ko" 2>/dev/null; then
-		echo "wifi: $m gagal, berhenti di sini"
-		exit 1
+		# btif_drv oops di BTIF_init pada kernel ini tetapi modulnya tetap
+		# terdaftar di lsmod dan simbolnya bisa dipakai wmt_drv. Jadi yang
+		# menentukan lanjut/tidak adalah ada-tidaknya modul, bukan exit code.
+		if lsmod 2>/dev/null | grep -q "^$m "; then
+			echo "wifi: $m gagal insmod, tapi termuat"
+		elif [ "$m" = connfem ]; then
+			echo "wifi: $m gagal, dilewati"
+		else
+			echo "wifi: $m gagal, berhenti di sini"
+			exit 1
+		fi
 	fi
 done
 

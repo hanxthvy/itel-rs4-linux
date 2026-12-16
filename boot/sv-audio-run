@@ -1,0 +1,7 @@
+#!/bin/sh
+# runit: muat modul audio + pasang routing DL1->ADDA sekali saat boot.
+# Tanpa ini PCM menolak dibuka ("no backend DAIs enabled") dan semua
+# aplikasi hening walau kartu suara sudah terdaftar.
+exec 2>&1
+/usr/local/bin/miko-audio-init
+exec chpst -b audio pause

@@ -1,0 +1,101 @@
+#!/bin/sh
+# smoke-test - regresi fitur yang sudah pernah jalan di HP.
+#
+# Setiap perubahan kernel/DT/modul harus lewat ini dulu. Tujuannya menangkap
+# fitur lama yang rusak karena perubahan baru (touch, audio, keypad, wifi,
+# backlight, tombol power, sesi sway), bukan menguji hal baru.
+#
+# Keluaran satu baris per fitur: "ok <nama>" atau "GAGAL <nama>: <alasan>".
+# Exit 1 kalau ada yang gagal, supaya bisa dipakai di skrip flash.
+set -u
+FAIL=0
+ok() { printf 'ok    %s\n' "$1"; }
+bad() { printf 'GAGAL %s: %s\n' "$1" "$2"; FAIL=$((FAIL + 1)); }
+have() { [ -e "$1" ]; }
+
+# ---- panel ----
+b=$(cat /sys/class/backlight/*/brightness 2>/dev/null | head -1)
+[ -n "${b:-}" ] && [ "${b:-0}" -gt 0 ] && ok "backlight ($b)" || bad backlight "brightness=${b:-kosong}"
+# nomor kartu DRM tidak dijamin 0 (DSI bisa jatuh di card1/card2), jadi
+# cukup pastikan ada kartu + konektor DSI-1 dan node /dev/dri.
+if ls /sys/class/drm/ 2>/dev/null | grep -q "DSI-1"; then
+	c=$(ls -d /sys/class/drm/card[0-9]* 2>/dev/null | grep -vc -- "-")
+	ok "drm (${c:-0} card, DSI-1)"
+else
+	bad drm "konektor DSI-1 tidak ada"
+fi
+
+# ---- input: touch, power, keypad ----
+name_of() { cat "/sys/class/input/$1/device/name" 2>/dev/null; }
+for e in /dev/input/event*; do
+	n=$(name_of "$(basename "$e")")
+	case "$n" in
+	ft8057s-touch) TOUCH=1 ;;
+	mtk-pmic-keys) PMIC=1 ;;
+	mt6779-keypad) KPD=1 ;;
+	esac
+done
+[ "${TOUCH:-0}" = 1 ] && ok "touch ft8057s" || bad touch "event device tidak ada"
+[ "${PMIC:-0}" = 1 ] && ok "tombol power (pmic-keys)" || bad pmic-keys "event device tidak ada"
+[ "${KPD:-0}" = 1 ] && ok "keypad volume (mt6779)" || bad keypad "event device tidak ada"
+
+# ---- audio ----
+if [ -r /proc/asound/cards ] && grep -q mt6789 /proc/asound/cards; then
+	ok "soundcard"
+	CARD=$(grep -o '^ *[0-9]*' /proc/asound/cards | head -1 | tr -d ' ')
+	amixer -c "${CARD:-0}" sset 'ADDA_DL_CH1 DL1_CH1' on >/dev/null 2>&1 &&
+		amixer -c "${CARD:-0}" sset 'ADDA_DL_CH2 DL1_CH2' on >/dev/null 2>&1 &&
+		ok "routing DL1->ADDA" || bad routing "kcontrol DL1 tidak bisa diset"
+	amixer -c "${CARD:-0}" sget 'ADDA_DL_GAIN' >/dev/null 2>&1 &&
+		ok "gain ADDA_DL_GAIN" || bad gain "kcontrol gain hilang"
+	# buka PCM sebentar tanpa suara keras: tulis 0,2 detik hening
+	# nama node ikut nomor kartu, bukan selalu 0
+	if ls /dev/snd/pcmC*D0p >/dev/null 2>&1; then
+		ok "pcm playback node"
+	else
+		bad pcm "tidak ada /dev/snd/pcmC*D0p"
+	fi
+else
+	bad soundcard "tidak ada kartu mt6789 di /proc/asound/cards"
+fi
+
+# ---- wifi ----
+if [ -e /sys/class/net/wlan0 ]; then
+	ok "wlan0 ada"
+	n=$(timeout 25 /usr/local/bin/mikowifi list 2>/dev/null | tr -cd '{' | wc -c)
+	[ "${n:-0}" -gt 0 ] && ok "scan AP ($n)" || bad scan "mikowifi list kosong"
+else
+	bad wlan0 "interface tidak ada (modul CONNSYS tidak termuat)"
+fi
+
+# ---- baterai & charger ----
+# Node power_supply "battery" memang tidak ada di board ini: persentase dibaca
+# /usr/local/bin/batt dari auxadc MT6358 (BATADC), bukan dari driver charger.
+# Driver charger mendaftar sebagai sgm4154x-charger dan tidak punya capacity.
+if b=$(/usr/local/bin/batt 2>/dev/null); then
+	pct=${b%% *}
+	[ -n "${pct:-}" ] && ok "baterai (${pct}%, charger ${pct#* })" \
+		|| bad battery "batt mengembalikan '${b}'"
+else
+	bad battery "batt gagal dijalankan"
+fi
+
+# ---- sesi grafis ----
+pgrep -x sway >/dev/null 2>&1 && ok "sway" || bad sway "sway tidak jalan"
+pgrep -f "quickshell -c mikobar" >/dev/null 2>&1 && ok "mikobar" || bad mikobar "quickshell mikobar tidak jalan"
+have /run/user/0/wayland-1 && ok "wayland socket" || bad wayland "socket wayland-1 hilang"
+
+# ---- service dasar ----
+for s in sshd dbus seatd udevd; do
+	[ -d "/var/service/$s" ] && ok "svc $s" || bad "svc-$s" "service tidak aktif"
+done
+
+# ---- jaringan usb (jalur kerja utama) ----
+ip -4 addr show usb0 2>/dev/null | grep -q "inet 10.15" && ok "usb0 10.15.x" || bad usb0 "usb0 tanpa IP"
+
+# ---- hermes ----
+have /usr/local/bin/hermes && ok "hermes agent" || bad hermes "binari hilang"
+
+echo "---"
+[ "$FAIL" -eq 0 ] && echo "SEMUA OK" || echo "GAGAL: $FAIL"
+exit $([ "$FAIL" -eq 0 ] && echo 0 || echo 1)

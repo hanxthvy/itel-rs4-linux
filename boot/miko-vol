@@ -1,0 +1,12 @@
+#!/bin/sh
+# miko-vol — naik/turun volume speaker lewat kcontrol ADDA_DL_GAIN.
+# ADDA_DL_GAIN yang dipakai, bukan "Headphone": jalur speaker keluar lewat
+# ADDA, sementara Headphone hanya untuk colokan headset.
+C=0
+case "$1" in
+	up) amixer -c $C -q sset 'ADDA_DL_GAIN' 5%+ ;;
+	down) amixer -c $C -q sset 'ADDA_DL_GAIN' 5%- ;;
+	mute) amixer -c $C -q sset 'ADDA_DL_GAIN' toggle ;;
+	*) echo "pakai: miko-vol up|down|mute"; exit 2 ;;
+esac
+amixer -c $C sget 'ADDA_DL_GAIN' | sed -n 's/.*Mono: //p'

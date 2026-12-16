@@ -154,6 +154,11 @@ bindsym $mod+Shift+A exec sh -c 'mkdir -p /root/Pictures/Screenshots && grim /ro
 bindsym $mod+Shift+C reload
 bindsym $mod+Shift+E exec swaymsg exit
 
+### Volume (tombol samping kiri: KPD matrix -> XF86Audio*)
+bindsym XF86AudioRaiseVolume exec /usr/local/bin/miko-vol up
+bindsym XF86AudioLowerVolume exec /usr/local/bin/miko-vol down
+bindsym XF86AudioMute exec /usr/local/bin/miko-vol mute
+
 ### Input
 # Panel sentuh dipetakan ke output; tidak ada touchpad terpisah di HP.
 input type:touch {

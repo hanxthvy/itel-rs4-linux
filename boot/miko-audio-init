@@ -1,0 +1,36 @@
+#!/bin/sh
+# miko-audio-init - muat modul audio dan set routing DL1 -> ADDA.
+#
+# Routing ini hilang setiap boot: kcontrol ALSA kembali "off", dan tanpa
+# ADDA_DL_CH1/CH2 DL1_CH1/CH2 menyala PCM menolak dibuka ("no backend DAIs
+# enabled"), jadi semua aplikasi jadi hening walau kartu suara terdaftar.
+set -u
+M=/lib/modules/$(uname -r)/extra/audio
+for m in snd-soc-mtk-common snd-soc-mt6358 snd-soc-rt5512 snd-soc-mt6789-afe mt6789-mt6366; do
+	[ -e "$M/$m.ko" ] || continue
+	lsmod | grep -q "^$(echo $m | tr - _) " && continue
+	insmod "$M/$m.ko" 2>/dev/null
+done
+
+# tunggu kartu muncul (AFE probe bisa beberapa detik setelah insmod)
+i=0
+while [ $i -lt 40 ]; do
+	grep -q mt6789 /proc/asound/cards 2>/dev/null && break
+	sleep 0.25
+	i=$((i + 1))
+done
+
+C=$(sed -n 's/^ *\([0-9]\+\) \[mt6789.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
+[ -n "${C:-}" ] || exit 1
+
+for k in 'ADDA_DL_CH1 DL1_CH1' 'ADDA_DL_CH2 DL1_CH2' \
+	 'ADDA_DL_CH1 DL12_CH1' 'ADDA_DL_CH2 DL12_CH2'; do
+	amixer -c "$C" -q sset "$k" on 2>/dev/null
+done
+amixer -c "$C" -q sset 'HPL Mux' 'Audio Playback' 2>/dev/null
+amixer -c "$C" -q sset 'HPR Mux' 'Audio Playback' 2>/dev/null
+amixer -c "$C" -q sset 'Headphone' 18 2>/dev/null
+amixer -c "$C" -q sset 'Lineout' 12 2>/dev/null
+# Jangan sentuh ADDA_DL_GAIN: itu volume utama yang diatur miko-vol,
+# menimpanya di sini akan mengembalikan volume ke 100% tiap boot.
+exit 0

@@ -79,7 +79,23 @@ drop_lease() {
 }
 
 cmd_list() {
-    W scan >/dev/null 2>&1
+    # `scan` cuma menitipkan permintaan ke wpa_supplicant; `scan_results`
+    # sesudahnya masih memuat hasil scan sebelumnya. Dulu daftar AP dibaca
+    # tepat setelah scan, jadi yang tampil selalu tabel lama dan list seolah
+    # tidak pernah berubah. Tunggu sampai scan benar-benar selesai dulu:
+    # iw menandai setiap BSS dengan "last seen: N ms", segar berarti N kecil.
+    i=0
+    while [ $i -lt 3 ]; do
+        W scan >/dev/null 2>&1
+        i=0
+        while [ $i -lt 12 ]; do
+            t=$(iw dev "$IF" scan dump 2>/dev/null | sed -n 's/.*last seen: \([0-9]*\) ms.*/\1/p' | head -1)
+            [ -n "$t" ] && [ "$t" -lt 1500 ] && break
+            sleep 0.25
+            i=$((i + 1))
+        done
+        break
+    done
     cur=$(current_ssid)
     W list_networks | awk -F'\t' '$1 ~ /^[0-9]+$/ {print $2}' > "$KN"
     W scan_results | awk -F'\t' -v cur="$cur" -v kn="$KN" '
