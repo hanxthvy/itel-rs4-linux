@@ -597,3 +597,23 @@ transform 90 dari sway-config.
 D-Bus sesi tetap dipasang di sv-sway-run (`dbus-launch --sh-syntax` kalau
 DBUS_SESSION_BUS_ADDRESS kosong) - tidak merugikan dan bikin portal/aplikasi
 yang butuh sesi bus bekerja.
+
+## App setelan (miko-settings)
+
+`/usr/local/bin/miko-settings` (sumber `tools/miko-settings.py`), GTK3 lewat
+`python3-gobject` + `gtk+3` (keduanya dipasang lewat xbps). Entry di app drawer:
+`/usr/share/applications/miko-settings.desktop` (Icon=preferences-system).
+
+Empat halaman, pindah lewat chip di atas: Tampilan (Putar -> miko-rotate,
+slider kecerahan tulis `/sys/class/backlight/ft8057s-backlight/brightness`),
+Jaringan (`mikowifi current|list|connect|connect-psk|disconnect` + ip up/down),
+Daya (`batt`, poweroff/reboot dengan konfirmasi), Sistem (model, kernel, memori,
+uptime, repo, catatan audio belum ada).
+
+Tampilan mengikuti design.md: kanvas #f5f5f7, kartu putih radius 18 px dengan
+garis rambut #e0e0e0, satu warna aksi #0066cc, tombol pil, tanpa bayangan,
+judul 600 / badan 400. Tidak ada token warna kedua.
+
+Catatan: `swaymsg 'output ... transform ...'` dan aksi lain dijalankan sebagai
+proses anak; jangan jalankan app ini dari dalam quickshell dengan
+`execDetached` tanpa PATH, sudah dibungkus PATH sendiri di skrip.
