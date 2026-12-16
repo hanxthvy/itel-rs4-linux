@@ -1070,8 +1070,46 @@ static int mtk_dai_adda_hw_params(struct snd_pcm_substream *substream,
 	return 0;
 }
 
+static int mtk_dai_adda_trigger(struct snd_pcm_substream *substream, int cmd,
+				struct snd_soc_dai *dai)
+{
+	struct mtk_base_afe *afe = snd_soc_dai_get_drvdata(dai);
+	unsigned int mute = DL_2_MUTE_CH1_OFF_CTL_PRE_MASK_SFT |
+			    DL_2_MUTE_CH2_OFF_CTL_PRE_MASK_SFT;
+
+	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
+		return 0;
+
+	switch (cmd) {
+	case SNDRV_PCM_TRIGGER_START:
+	case SNDRV_PCM_TRIGGER_RESUME:
+	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+		/* lepas mute: bit "mute off" diset 1 */
+		regmap_update_bits(afe->regmap, AFE_ADDA_DL_SRC2_CON0,
+				   mute, mute);
+		break;
+	case SNDRV_PCM_TRIGGER_STOP:
+	case SNDRV_PCM_TRIGGER_SUSPEND:
+	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
+		/*
+		 * Tanpa stream, DAC tetap clocked dan SDM terus memodulasi
+		 * sampel sisa buffer. Ripple charger ikut termodulasi di situ
+		 * sehingga terdengar sebagai desis. Mute digital membuat
+		 * keluaran SDM konstan (hening) walau clock masih jalan.
+		 */
+		regmap_update_bits(afe->regmap, AFE_ADDA_DL_SRC2_CON0,
+				   mute, 0);
+		break;
+	default:
+		break;
+	}
+
+	return 0;
+}
+
 static const struct snd_soc_dai_ops mtk_dai_adda_ops = {
 	.hw_params = mtk_dai_adda_hw_params,
+	.trigger = mtk_dai_adda_trigger,
 };
 
 /* dai driver */

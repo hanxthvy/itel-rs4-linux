@@ -23,44 +23,45 @@ int mt6789_set_local_afe(struct mtk_base_afe *afe)
 unsigned int mt6789_general_rate_transform(struct device *dev,
 					   unsigned int rate)
 {
+	/*
+	 * Nilai ini ditulis langsung ke field mode memif (AFE_DL1_CON0 bit 24)
+	 * dan harus mengikuti tabel hardware MT6789, bukan enum MTK_AFE_RATE_*
+	 * di mtk-base-afe.h. Enum generik itu memberi 32k=10, 44.1k=12,
+	 * 48k=14, sedangkan hardware membaca mode itu sebagai laju lain:
+	 * akibatnya PCM keluar lebih cepat (48k jadi ~3.8x). Tabel di bawah
+	 * diambil dari port mainline MT6789 lain (q25_afe_pcm.c).
+	 */
 	switch (rate) {
 	case 8000:
-		return MTK_AFE_RATE_8K;
+		return 0;
 	case 11025:
-		return MTK_AFE_RATE_11K;
+		return 1;
 	case 12000:
-		return MTK_AFE_RATE_12K;
+		return 2;
 	case 16000:
-		return MTK_AFE_RATE_16K;
+		return 4;
 	case 22050:
-		return MTK_AFE_RATE_22K;
+		return 5;
 	case 24000:
-		return MTK_AFE_RATE_24K;
+		return 6;
 	case 32000:
-		return MTK_AFE_RATE_32K;
+		return 8;
 	case 44100:
-		return MTK_AFE_RATE_44K;
+		return 9;
 	case 48000:
-		return MTK_AFE_RATE_48K;
+		return 10;
 	case 88200:
-		return MTK_AFE_RATE_88K;
+		return 11;
 	case 96000:
-		return MTK_AFE_RATE_96K;
+		return 12;
 	case 176400:
-		return MTK_AFE_RATE_176K;
+		return 13;
 	case 192000:
-		return MTK_AFE_RATE_192K;
-	case 260000:
-		return MTK_AFE_RATE_260K;
-	case 352800:
-		return MTK_AFE_RATE_352K;
-	case 384000:
-		return MTK_AFE_RATE_384K;
+		return 14;
 	default:
-		dev_warn(dev, "%s(), rate %u invalid, use %d!!!\n",
-			 __func__,
-			 rate, MTK_AFE_RATE_48K);
-		return MTK_AFE_RATE_48K;
+		dev_warn(dev, "%s(), rate %u invalid, use 48kHz!!!\n",
+			 __func__, rate);
+		return 10;
 	}
 }
 
