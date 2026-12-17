@@ -13,10 +13,11 @@ pernah bikin speaker bisu, dan semuanya terukur di device ini.
    `HPL Mux`/`HPR Mux` = `Audio Playback`.
 3. **Volume**: `ADDA_DL_GAIN` (jalur speaker) dan `Headphone Volume` /
    `Lineout Volume` (kontrol non-simple, wajib `cset name=...`).
-4. **Amp eksternal** (service `spk-amp`): GPIO151 dan GPIO10 HIGH, lalu
-   `i2cset ... 0x0e 0x0300` ke amp di `i2c4 0x34` dan `i2c7 0x35`.
-   GPIO harus DITAHAN hidup (proses `gpioset` dibiarkan jalan), karena begitu
-   pin dilepas amp mati dan semua register I2C kembali 0x00.
+4. **Amp eksternal**: sekarang dipegang driver `fs210x` (lihat bagian FS1599
+   di bawah). Service `spk-amp` dan `gpioset` manual sudah TIDAK dipakai dan
+   dihapus: menahan GPIO151 dari userspace justru bertabrakan dengan driver
+   (`Device or resource busy`), dan pin yang dipegang `gpioset` akan dilepas
+   begitu prosesnya mati.
 
 Verifikasi cepat (register saat playback, hw:0,0):
 
