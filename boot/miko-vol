@@ -33,9 +33,9 @@ fi
 
 amixer -c $C -q sset 'ADDA_DL_GAIN' "$p%" >/dev/null 2>&1
 
-# simpan state supaya volume bertahan setelah reboot (miko-audio-init yang
-# memulihkannya); dijalankan latar agar OSD tidak tertunda
-alsactl -f /var/lib/alsa/miko.state store >/dev/null 2>&1 &
+# simpan persen volume saja (bukan alsactl: restore seluruh state akan
+# menimpa switch routing yang diset miko-audio-init)
+echo "$p" > /var/lib/miko-vol 2>/dev/null
 
 # OSD digambar mikobar (quickshell). Cukup tulis persen ke berkas ini:
 # FileView di shell.qml memantau perubahannya. Dulu di sini memanggil

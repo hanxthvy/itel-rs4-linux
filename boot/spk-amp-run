@@ -1,0 +1,27 @@
+#!/bin/sh
+# runit service: nyalakan amplifier speaker eksternal (FS1599) lalu tahan.
+#
+# Dua hal yang wajib dan dulu dikerjakan manual lalu hilang tiap boot:
+#
+#   1. GPIO enable amp harus tetap HIGH. Tanpa itu chip-nya mati: semua
+#      register I2C terbaca 0x00 dan speaker bisu walau routing ALSA benar.
+#      Vendor memakai extamp_gpio = GPIO151 (dan dual_speaker_gpio = GPIO10).
+#   2. Register 0x0e = 0x0300 (unmute/enable) harus ditulis SETELAH GPIO naik.
+#      Kalau ditulis saat chip mati, nilainya hilang begitu playback berhenti.
+#
+# gpioset tidak punya mode "hold" sendiri, jadi prosesnya dibiarkan hidup:
+# begitu proses ini keluar, GPIO dilepas dan amp mati lagi. Karena itu
+# `wait` di akhir, bukan `exec`, supaya runsv tidak menganggapnya selesai.
+exec 2>&1
+
+gpioset -c gpiochip0 151=1 10=1 &
+GPIO_PID=$!
+sleep 0.3
+
+for t in 4:0x34 7:0x35; do
+	bus=${t%%:*}
+	addr=${t##*:}
+	i2cset -y "$bus" "$addr" 0x0e 0x0300 w 2>/dev/null
+done
+
+wait $GPIO_PID

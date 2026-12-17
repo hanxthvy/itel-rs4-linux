@@ -29,15 +29,24 @@ for k in 'ADDA_DL_CH1 DL1_CH1' 'ADDA_DL_CH2 DL1_CH2' \
 done
 amixer -c "$C" -q sset 'HPL Mux' 'Audio Playback' 2>/dev/null
 amixer -c "$C" -q sset 'HPR Mux' 'Audio Playback' 2>/dev/null
-amixer -c "$C" -q sset 'Headphone' 18 2>/dev/null
-amixer -c "$C" -q sset 'Lineout' 12 2>/dev/null
+# 'Headphone' bukan kontrol simple: `sset Headphone` tidak pernah cocok dan
+# gagal diam-diam (volumenya tetap 0). Pakai nama lengkapnya.
+amixer -c "$C" -q cset "name=Headphone Volume" 18 2>/dev/null
+amixer -c "$C" -q cset "name=Lineout Volume" 12 2>/dev/null
 # ADDA_DL_GAIN adalah volume utama (diatur miko-vol lewat tombol samping) dan
-# kembali 0 tiap boot karena ALSA tidak menyimpannya. Tanpa ini speaker hening
-# setelah reboot sampai tombol volume ditekan belasan kali.
-if [ -f /var/lib/alsa/miko.state ] &&
-	alsactl -f /var/lib/alsa/miko.state restore >/dev/null 2>&1; then
-	:
-else
-	amixer -c "$C" -q sset 'ADDA_DL_GAIN' 60% 2>/dev/null
-fi
+# kembali 0 tiap boot. miko-vol menyimpan persennya di /var/lib/miko-vol.
+#
+# JANGAN pakai `alsactl restore` di sini: itu memulihkan SEMUA kontrol,
+# termasuk switch routing yang baru diset beberapa baris di atas, sehingga
+# speaker jadi hening lagi (DAPM bias_level Off). Yang perlu dipulihkan
+# hanya satu nilai volume.
+g=$(cat /var/lib/miko-vol 2>/dev/null)
+case "$g" in
+'' | *[!0-9]*) g=60 ;;
+esac
+[ "$g" -ge 1 ] && [ "$g" -le 100 ] || g=60
+amixer -c "$C" -q sset 'ADDA_DL_GAIN' "$g%" 2>/dev/null
+
+# Amp speaker: DAPM tetap Off tanpa switch ini walau routing benar.
+amixer -c "$C" -q sset 'Ext_Speaker_Amp' on 2>/dev/null
 exit 0
