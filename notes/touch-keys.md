@@ -63,4 +63,4 @@ Backlight lewat DCS `0x51` dari panel driver sendiri:
 ## Gestur jendela
 
 `touchresize` dan `touchmove` (runit) memakai 3 jari untuk resize/move jendela
-floating. Detail lihat `desktop-sway.md`.
+floating. Detail lihat `desktop.md`.

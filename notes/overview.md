@@ -16,9 +16,9 @@ lain di direktori ini.
 | Volume `ADDA_DL_GAIN` + `miko-vol` | jalan | `audio.md`, `touch-keys.md` |
 | WiFi MT6631 (wlan0, wpa_supplicant) | jalan | `wifi-bt.md` |
 | Bluetooth | belum (modul load, tidak ada hci0) | `wifi-bt.md` |
-| Charger + baterai | jalan (`sgm41542`, bar mikobar) | `desktop-sway.md` |
-| Desktop sway + quickshell + wvkbd | jalan | `desktop-sway.md` |
-| Hermes Agent di HP | jalan (service `hermes`) | `desktop-sway.md` |
+| Charger + baterai | jalan (`sgm41542`, bar mikobar) | `desktop.md` |
+| Desktop sway + quickshell + wvkbd | jalan | `desktop.md` |
+| Hermes Agent di HP | jalan (service `hermes`) | `desktop.md` |
 | Kamera, NFC, haptic, fingerprint, sensor, video decode, suspend | belum | - |
 
 ## Alur build -> image -> HP
