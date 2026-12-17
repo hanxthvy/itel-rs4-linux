@@ -5,7 +5,14 @@
 # ADDA_DL_CH1/CH2 DL1_CH1/CH2 menyala PCM menolak dibuka ("no backend DAIs
 # enabled"), jadi semua aplikasi jadi hening walau kartu suara terdaftar.
 set -u
-M=/lib/modules/$(uname -r)/extra/audio
+# Modul audio dikirim di image (/ko/audio). /lib/modules hanya cadangan untuk
+# modul yang dipasang manual; jangan bergantung padanya, dulu isinya hilang
+# begitu rootfs ditulis ulang dan audio mati tanpa jejak di git.
+if [ -d /ko/audio ]; then
+	M=/ko/audio
+else
+	M=/lib/modules/$(uname -r)/extra/audio
+fi
 # urutan penting: amplifier speaker harus terdaftar SEBELUM kartu suara
 # (mt6789-mt6366). Kalau tidak, link "Speaker Codec" gagal diikat dan backend
 # I2S3 tidak pernah jalan - speaker bisu walau semua mixer tampak benar.
@@ -54,6 +61,22 @@ case "$g" in
 esac
 [ "$g" -ge 1 ] && [ "$g" -le 100 ] || g=60
 amixer -c "$C" -q sset 'ADDA_DL_GAIN' "$g%" 2>/dev/null
+
+# Pin I2S3 (GPIO50/51/52) harus dimux ke fungsi 2. Driver pinctrl mainline
+# untuk MT6789 tidak punya satu pun grup pin audio (pinmux-functions kosong),
+# jadi mux ditulis langsung ke register GPIO_MODE pin 48..55 (0x10005360,
+# 4 bit per pin: pin 50 = bit 8, pin 51 = bit 12, pin 52 = bit 16).
+#
+# Tanpa ini controller I2S3 menyala (DAPM: I2S3 On) tetapi pin tetap GPIO,
+# sehingga amplifier tidak pernah menerima clock/data.
+amux() {
+	v=$(devmem 0x10005360 2>/dev/null | sed -n 's/.*= //p')
+	[ -n "$v" ] || return 0
+	cur=$((0x$v))
+	new=$(( (cur & ~0x22244) | 0x22244 ))  # pin 48/49 juga mode 4 (dari bootloader)
+	[ "$new" = "$cur" ] || devmem 0x10005360 "$(printf '0x%08x' "$new")" >/dev/null
+}
+amux
 
 # Amp speaker: DAPM tetap Off tanpa switch ini walau routing benar.
 amixer -c "$C" -q sset 'Ext_Speaker_Amp' on 2>/dev/null

@@ -24,12 +24,10 @@ unsigned int mt6789_general_rate_transform(struct device *dev,
 					   unsigned int rate)
 {
 	/*
-	 * Nilai ini ditulis langsung ke field mode memif (AFE_DL1_CON0 bit 24)
-	 * dan harus mengikuti tabel hardware MT6789, bukan enum MTK_AFE_RATE_*
-	 * di mtk-base-afe.h. Enum generik itu memberi 32k=10, 44.1k=12,
-	 * 48k=14, sedangkan hardware membaca mode itu sebagai laju lain:
-	 * akibatnya PCM keluar lebih cepat (48k jadi ~3.8x). Tabel di bawah
-	 * diambil dari port mainline MT6789 lain (q25_afe_pcm.c).
+	 * Tabel hardware MT6789 (dari q25_afe_pcm.c). Nilai ini ditulis ke field
+	 * mode memif, dan enum MTK_AFE_RATE_* generik memberi nilai yang salah
+	 * untuk chip ini: dengan enum, playback 48k keluar ~3,8x lebih cepat
+	 * (file 5 detik habis dalam 1,3 detik).
 	 */
 	switch (rate) {
 	case 8000:
@@ -59,8 +57,7 @@ unsigned int mt6789_general_rate_transform(struct device *dev,
 	case 192000:
 		return 14;
 	default:
-		dev_warn(dev, "%s(), rate %u invalid, use 48kHz!!!\n",
-			 __func__, rate);
+		dev_warn(dev, "%s(), rate %u invalid, use 48k\n", __func__, rate);
 		return 10;
 	}
 }

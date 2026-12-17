@@ -51,6 +51,14 @@ fi
 	bad touch-driver "spi0.0 tidak punya driver"
 
 
+# Pin I2S3 (GPIO50/51/52) harus mux fungsi 2, kalau tidak amplifier speaker
+# tidak menerima clock/data walau backend I2S3 sudah jalan.
+if [ "$(devmem 0x10005360 2>/dev/null | sed -n 's/.*= //p')" ]; then
+	v=$((0x$(devmem 0x10005360 | sed -n 's/.*= //p')))
+	[ $((v & 0x22200)) = $((0x22200)) ] && ok "pinmux I2S3" ||
+		bad pinmux-i2s3 "GPIO50-52 belum mode 2"
+fi
+
 # ---- audio ----
 if [ -r /proc/asound/cards ] && grep -q mt6789 /proc/asound/cards; then
 	ok "soundcard"

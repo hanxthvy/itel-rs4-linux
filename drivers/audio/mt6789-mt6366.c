@@ -127,6 +127,26 @@ static const struct snd_soc_dapm_route mt6789_mt6366_routes[] = {
 	{EXT_SPK_AMP_W_NAME, NULL, "LINEOUT L"},
 	{EXT_SPK_AMP_W_NAME, NULL, "Headphone L Ext Spk Amp"},
 	{EXT_SPK_AMP_W_NAME, NULL, "Headphone R Ext Spk Amp"},
+	/*
+	 * Amplifier di board ini menerima data lewat I2S3, bukan analog:
+	 * vendor memakai mediatek,spk-i2s = <3 0>. Jalur datanya
+	 * AFE DL -> "Hostless_ADDA_DL_I2S_OUT" (DPCM) -> I2S3 -> amp.
+	 * Tanpa route ini widget hostless tidak pernah power, backend I2S3
+	 * tidak jalan, dan amp tetap diam walau sudah enable dan unmute.
+	 */
+	/*
+	 * I2S3 sebagai SUMBER widget speaker. AFE sudah punya rantai
+	 * DL1 -> I2S3_CH1 (switch DL1_CH1) -> I2S3, dan vendor memakai
+	 * mediatek,spk-i2s = <3 0>; jadi cukup widget I2S3 yang dipower
+	 * supaya backend I2S3 menyala dan amplifier dapat data.
+	 */
+	{EXT_SPK_AMP_W_NAME, NULL, "I2S3"},
+	/*
+	 * DPCM: backend I2S3 baru menyala kalau widget-nya dipower dari FE
+	 * yang sedang main. Tanpa route ini I2S3 tetap Off walau DL1 jalan,
+	 * jadi amplifier tidak pernah menerima clock/data I2S.
+	 */
+	{"I2S3", NULL, "DL1"},
 };
 
 static const struct snd_kcontrol_new mt6789_mt6366_controls[] = {

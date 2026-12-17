@@ -187,3 +187,34 @@ tidak ada clock/data yang datang.
 Catatan driver: chip ini register 8-bit (`reg_bits=8, val_bits=8`). Percobaan
 menulis "unmute 0x0300" dengan `val_bits=16` menimpa dua register sekaligus,
 jadi driver sengaja tidak menulis register apa pun - cukup pin enable.
+
+## Pinmux I2S3: driver pinctrl mainline tidak punya pin audio
+
+`pinmux-functions` untuk `pinctrl-paris` MT6789 tidak memuat satu pun fungsi
+I2S3, jadi grup pin dari DT tidak pernah dipakai (walaupun `pinctrl-names`
+sudah benar dan `pinmux-pins` tetap `MUX UNCLAIMED`).
+
+Yang bekerja: tulis register `GPIO_MODE` langsung. Pin 48..55 berada di
+`0x10005360`, 4 bit per pin (pin 48 = bit 0, 50 = bit 8, 51 = bit 12,
+52 = bit 16). Nilai sehat di board ini: `0x00022244`
+(pin 48/49 mode 4 dari bootloader, pin 50/51/52 mode 2 = I2S3).
+
+Untuk pin-pin lain, tabel rentangnya ada di
+`drivers/pinctrl/mediatek/pinctrl-mt6789.c` (`mt6789_pin_mode_range`):
+rentang 8 pin per register, jarak antar register 0x10.
+
+Sekarang `miko-audio-init` mengerjakan mux ini setiap boot, dan
+`smoke-test` memeriksa bit-nya (`pinmux I2S3`).
+
+## Supaya tidak hilang lagi: semua di git dan di image
+
+- Sumber driver audio di repo: `drivers/audio/*.c` (AFE/machine) dan
+  `drivers/codecs/foursemi/fs15xx.c`, `drivers/codecs/richtek/rt5512.c`.
+  `tools/build-s666ln.sh` menyalinnya ke pohon kernel setiap build dan
+  menambahkan entri Kconfig/Makefile yang diperlukan.
+- Modul audio dibangun dan dimasukkan ke initramfs: `/ko/audio/*.ko`
+  (mtk-common, mt6358, fs15xx, afe, mt6366). `miko-audio-init` memuat dari
+  `/ko/audio` lebih dulu, `/lib/modules` hanya cadangan.
+- `boot/init` sekarang menyalin `/ko` ke rootfs dengan `cp -a`, bukan `cp -an`.
+  Dengan `-n` modul baru tidak pernah menggantikan yang usang, dan dulu itu
+  sebabnya fitur yang sudah jalan bisa "hilang" tanpa jejak di git.

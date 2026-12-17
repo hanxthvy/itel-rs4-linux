@@ -70,9 +70,50 @@ cd "$KSRC"
 # dies on a doubled one), just drop them: the whole point of this target is a
 # fresh Image, and head.o costs seconds.
 
+# Entri Kconfig/Makefile untuk driver audio tidak bisa ikut sebagai berkas
+# salinan (isinya menempel di berkas kernel), jadi ditambahkan idempotent.
+ensure_audio_kconfig() {
+	grep -q SND_SOC_FS15XX sound/soc/codecs/Kconfig || \
+		python3 - <<'PYEOF'
+k = 'sound/soc/codecs/Kconfig'
+s = open(k).read()
+a = 'config SND_SOC_FS210X\n'
+i = s.find(a)
+assert i > 0
+entry = ('config SND_SOC_FS15XX\n'
+         '\ttristate "FourSemi FS15xx speaker amplifier"\n'
+         '\tdepends on I2C\n'
+         '\thelp\n'
+         '\t  Minimal driver for the FourSemi FS15xx/FS1599 speaker amplifier.\n\n')
+open(k, 'w').write(s[:i] + entry + s[i:])
+PYEOF
+	grep -q 'snd-soc-fs15xx-objs' sound/soc/codecs/Makefile || \
+		python3 - <<'PYEOF'
+m = 'sound/soc/codecs/Makefile'
+out = []
+for ln in open(m):
+    out.append(ln)
+    if 'CONFIG_SND_SOC_FS210X' in ln:
+        out.append('snd-soc-fs15xx-objs := fs15xx.o\n')
+        out.append('obj-$(CONFIG_SND_SOC_FS15XX) += snd-soc-fs15xx.o\n')
+open(m, 'w').write(''.join(out))
+PYEOF
+	grep -q 'CONFIG_SND_SOC_FS15XX=m' .config || {
+		./scripts/config --module SND_SOC_FS15XX
+		make ARCH=arm64 CROSS_COMPILE="$CROSS" olddefconfig >/dev/null
+	}
+}
+
 sync_board() {
 	cp "$REPO/devicetree/mt6789-itel-s666ln.dts" arch/arm64/boot/dts/mediatek/
 	cp "$REPO/drivers/display/panel-s666ln-ft8057s.c" drivers/gpu/drm/panel/
+	# Audio: sumbernya di repo, bukan di hp. Dulu hanya ada di /lib/modules
+	# ponsel, jadi hilang begitu rootfs di-flash ulang.
+	cp "$REPO"/drivers/audio/*.c "$REPO"/drivers/audio/*.h sound/soc/mediatek/mt6789/ 2>/dev/null || true
+	cp "$REPO/drivers/codecs/foursemi/fs15xx.c" sound/soc/codecs/ 2>/dev/null || true
+	cp "$REPO/drivers/codecs/richtek/rt5512.c" "$REPO/drivers/codecs/richtek/rt5512.h" sound/soc/codecs/ 2>/dev/null || true
+	cp "$REPO/drivers/drm/mtk_dsi.c" drivers/gpu/drm/mediatek/ 2>/dev/null || true
+	ensure_audio_kconfig
 	cp "$REPO/drivers/display/include/panel-s666ln-ft8057s.h" drivers/gpu/drm/panel/ 2>/dev/null || true
 	cp "$REPO/drivers/input/ft8057s-spi.c" drivers/input/touchscreen/
 	if [ -d "$INITRD" ]; then
@@ -112,6 +153,18 @@ boot)
 	done
 	# modules must land in the initramfs BEFORE the kernel is linked, or the
 	# packed pair is stale in exactly the way that wastes an hour
+	# Modul audio ikut image, bukan cuma numpang di /lib/modules ponsel:
+	# dulu sempat hilang seluruhnya saat rootfs ditulis ulang.
+	# `make modules` penuh, bukan satu per satu: modpost modul tunggal gagal
+	# karena simbol antar modul audio (mtk_spk_set_type) tidak ada di
+	# Module.symvers kalau pasangannya tidak ikut dibangun.
+	make ARCH=arm64 CROSS_COMPILE="$CROSS" KERNELRELEASE="$KR" -j"$JOBS" modules
+	mkdir -p "$INITRD/ko/audio"
+	cp sound/soc/mediatek/common/snd-soc-mtk-common.ko \
+	   sound/soc/codecs/snd-soc-mt6358.ko \
+	   sound/soc/codecs/snd-soc-fs15xx.ko \
+	   sound/soc/mediatek/mt6789/snd-soc-mt6789-afe.ko \
+	   sound/soc/mediatek/mt6789/mt6789-mt6366.ko "$INITRD/ko/audio/"
 	cp drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko "$INITRD/ko/panel.ko"
 	cp drivers/input/touchscreen/ft8057s-spi.ko "$INITRD/ko/touch.ko"
 	cp drivers/spi/spi-mt65xx.ko "$INITRD/ko/spi-mt65xx.ko"
