@@ -47,10 +47,17 @@ tidak kosong.
 ## Jaringan dan urutan rute
 
 `boot/init` memasang IP statis usb0 (10.15.19.82) dan default route lewat
-laptop dengan **metric 1000** - hanya cadangan. Kalau metric-nya 0 (perilaku
-lama), dhcpcd untuk wlan0 gagal memasang default route (EEXIST) sehingga
-internet mati begitu kabel USB dicabut. `netaid` sekarang juga memasang ulang
-default route lewat wlan0 kalau wlan0 punya IP tapi rutenya tidak ada.
+laptop dengan **metric 10000** - hanya cadangan. `netaid` memasang default
+route lewat wlan0 dengan **metric 100** (menang atas usb0) tiap 10 detik selama
+wlan0 punya IPv4.
+
+Jebakan yang pernah bikin internet mati saat kabel dicabut: rute usb0 yang
+terpasang di awal tetap ada walau kabel dicabut (netdev tidak down, cuma
+carrier hilang). Kalau metric usb0 lebih kecil dari rute dhcpcd wlan0 (3004),
+semua trafik nyangkut ke usb0 yang mati. Jebakan kedua: `ip route show "dev
+wlan0"` (satu argumen) tidak mengeluarkan apa-apa; harus dua argumen
+`ip route show dev wlan0` - ini yang bikin kode rute di netaid diam-diam
+tidak pernah jalan.
 
 ## Perintah yang paling sering dipakai
 

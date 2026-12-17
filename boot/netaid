@@ -16,12 +16,12 @@ fail=0
 while :; do
 	sleep 10
 	if ip -4 addr show "$IF" 2>/dev/null | grep -q "inet "; then
-		# Punya IP tapi tanpa default route lewat wlan0 = internet mati
-		# (dulu rute usb0 menang dan menghalangi dhcpcd). Pasang rute.
-		ip route show default 2>/dev/null | grep -q "dev $IF" || {
-			gw=$(ip route show "dev $IF" | awk '/via/ {print $3; exit}')
-			[ -n "$gw" ] && ip route replace default via "$gw" dev "$IF" 2>/dev/null
-		}
+		# wlan0 punya IP: pastikan rute default lewat wlan0 ada dan MENANG
+		# atas usb0. Rute usb0 dari init (metric 1000) tetap ada walau
+		# kabel dicabut (netdev tidak down, cuma carrier hilang), jadi
+		# tanpa metric kecil semua trafik nyangkut ke usb0 yang mati.
+		gw=$(ip route show dev "$IF" | awk '/via/ {print $3; exit}')
+		[ -n "$gw" ] && ip route replace default via "$gw" dev "$IF" metric 100 2>/dev/null
 		fail=0
 		continue
 	fi
