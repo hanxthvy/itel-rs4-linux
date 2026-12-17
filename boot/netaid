@@ -15,7 +15,16 @@ W() { wpa_cli -i "$IF" -p /run/wpa_supplicant "$@" 2>/dev/null; }
 fail=0
 while :; do
 	sleep 10
-	ip -4 addr show "$IF" 2>/dev/null | grep -q "inet " && { fail=0; continue; }
+	if ip -4 addr show "$IF" 2>/dev/null | grep -q "inet "; then
+		# Punya IP tapi tanpa default route lewat wlan0 = internet mati
+		# (dulu rute usb0 menang dan menghalangi dhcpcd). Pasang rute.
+		ip route show default 2>/dev/null | grep -q "dev $IF" || {
+			gw=$(ip route show "dev $IF" | awk '/via/ {print $3; exit}')
+			[ -n "$gw" ] && ip route replace default via "$gw" dev "$IF" 2>/dev/null
+		}
+		fail=0
+		continue
+	fi
 	W status | grep -q "wpa_state=COMPLETED" || { fail=0; continue; }
 
 	dhcpcd -n "$IF" >/dev/null 2>&1

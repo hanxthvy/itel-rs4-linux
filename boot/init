@@ -58,7 +58,10 @@ while [ $i -lt 30 ] && [ ! -e /dev/ttyGS0 ]; do
 done
 ip link set usb0 up 2>/dev/null
 ip addr add 10.15.19.82/24 dev usb0 2>/dev/null
-ip route add default via 10.15.19.1 dev usb0 2>/dev/null
+# Metric tinggi: rute ini cuma cadangan kalau tidak ada WiFi. Tanpa metric,
+# dhcpcd untuk wlan0 gagal menambah default route sendiri (EEXIST) sehingga
+# internet mati begitu kabel USB dicabut.
+ip route add default via 10.15.19.1 dev usb0 metric 1000 2>/dev/null
 
 # Hand over to the rootfs. userdata (/dev/sdc65) is the real home now: it is a
 # plain ext4 partition we formatted ourselves, 106 GB. The 250 MB cache
