@@ -7,9 +7,12 @@
 C=0
 STEP=5
 
+# amixer menulis "Mono: Playback <raw> [<persen>%]", jadi ambil angka di
+# dalam kurung siku. Pola lama ("Mono: [0-9]* \[..%\]") tidak pernah cocok,
+# akibatnya tombol selalu kembali ke 0 lalu naik ke STEP dan mentok di 5%.
 pct() {
 	amixer -c $C sget 'ADDA_DL_GAIN' 2>/dev/null |
-		sed -n 's/.*Mono: [0-9]* \[\([0-9]*\)%\].*/\1/p' | head -1
+		sed -n 's/.*\[\([0-9]\+\)%\].*/\1/p' | head -1
 }
 
 case "$1" in

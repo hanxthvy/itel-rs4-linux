@@ -1207,7 +1207,25 @@ static int mt6789_mt6366_dev_probe(struct platform_device *pdev)
 		if (!dai_link->platforms->name)
 			dai_link->platforms->of_node = platform_node;
 
-		if (!strcmp(dai_link->name, "Speaker Codec")) {
+		/*
+		 * Amplifier speaker tidak punya dai_link sendiri di mainline
+		 * (vendor menamainya "Speaker Codec" dan tidak ikut port).
+		 * Tanpa codec di link mana pun, DAI amplifier tidak pernah
+		 * hw_params/trigger sehingga driver fs210x tidak menyalakan
+		 * chip: speaker bisu walau I2S3 sudah mengirim data. Tempelkan
+		 * amp ke backend hostless I2S3 supaya ikut hidup saat playback.
+		 */
+		if (!strcmp(dai_link->name, "Hostless_ADDA_DL_I2S_OUT")) {
+			ret = snd_soc_of_get_dai_link_codecs(
+					&pdev->dev, spk_node, dai_link);
+			if (ret < 0) {
+				if (ret == -EPROBE_DEFER)
+					return ret;
+				dev_err(&pdev->dev,
+					"amp get_dai_link fail: %d\n", ret);
+				return -EINVAL;
+			}
+		} else if (!strcmp(dai_link->name, "Speaker Codec")) {
 			ret = snd_soc_of_get_dai_link_codecs(
 						&pdev->dev, spk_node, dai_link);
 			if (ret < 0) {

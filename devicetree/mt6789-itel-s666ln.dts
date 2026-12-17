@@ -1283,7 +1283,7 @@
 		#sound-dai-cells = <0>;
 		sound-name-prefix = "Speaker";
 		/* GPIO151 = extamp_gpio vendor, aktif tinggi = amplifier hidup. */
-		reset-gpios = <&pio 151 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&pio 151 GPIO_ACTIVE_LOW>;
 		firmware-name = "foursemi/fs1599.fsm";
 		status = "okay";
 	};

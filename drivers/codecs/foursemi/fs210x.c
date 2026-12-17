@@ -26,6 +26,7 @@
 #define FS2105S_DEVICE_ID		0x20 /* FS2105S */
 #define FS210X_DEVICE_ID		0x45 /* FS2104 */
 #define FS1599_DEVICE_ID		0x0001 /* FS1599 (FS2104-compatible) */
+#define FS1599_DEVICE_ID_ALT		0x000D /* FS1599 saat chip baru lepas reset */
 #define FS210X_REG_MAX			0xF8
 #define FS210X_INIT_SCENE		0
 #define FS210X_DEFAULT_SCENE		1
@@ -569,6 +570,13 @@ static int fs210x_init_chip(struct fs210x_priv *fs210x)
 {
 	int scene_id;
 	int ret;
+
+	/*
+	 * Komponen ASoC suspend saat idle dan itu memanggil
+	 * regcache_cache_only(true); akibatnya semua tulisan di probe hanya
+	 * masuk cache dan chip tidak pernah diprogram. Buka lagi di sini.
+	 */
+	regcache_cache_only(fs210x->regmap, false);
 
 	regcache_cache_bypass(fs210x->regmap, true);
 
@@ -1234,16 +1242,25 @@ static int fs210x_probe(struct snd_soc_component *cmpnt)
 
 	/*
 	 * FS1599: DAI tidak pernah tersambung ke stream playback di board ini,
-	 * jadi trigger DAI tidak pernah datang. Program format/PLL dan nyalakan
-	 * chip langsung di sini supaya amplifier hidup tanpa menunggu DAI.
+	 * jadi trigger DAI tidak pernah datang. Pakai urutan start-up vendor
+	 * (0x1f=0xCA91 unlock, 0xc0, 0x10, lalu SYSCTRL 0x00C0 = play) karena
+	 * chip ini memakai encoding SYSCTRL yang berbeda dari FS2104.
 	 */
 	if (fs210x->devid == FS1599_DEVICE_ID) {
-		fs210x->srate = 48000;
-		fs210x->bclk = 48000 * 2 * 16;
-		ret = fs210x_set_hw_params(fs210x);
-		dev_info(fs210x->dev, "fs1599 hw_params: %d\n", ret);
-		ret = fs210x_dev_play(fs210x);
-		dev_info(fs210x->dev, "fs1599 play: %d\n", ret);
+		ret  = fs210x_reg_write(fs210x, 0x1f, 0xCA91);
+		ret |= fs210x_reg_write(fs210x, 0xc0, 0x0010);
+		ret |= fs210x_reg_write(fs210x, 0x10, 0x0000);
+		/* Volume harus diset selama chip belum di-lock. */
+		ret |= fs210x_reg_write(fs210x, FS210X_39H_LVOLCTRL, 0x9E40);
+		ret |= fs210x_reg_write(fs210x, FS210X_3AH_RVOLCTRL, 0x9E40);
+		ret |= fs210x_reg_write(fs210x, FS210X_17H_I2SCTRL, 0x9000);
+		ret |= fs210x_reg_write(fs210x, 0x11, 0x00C0);
+		fsleep(10000);
+		ret |= fs210x_reg_write(fs210x, 0xc0, 0x0000);
+		/* 0x1f dibiarkan UNLOCK: kalau di-lock, tulis volume dari
+		 * userspace (amixer) ditolak diam-diam. */
+		fs210x->is_playing = true;
+		dev_info(fs210x->dev, "fs1599 start_up: %d\n", ret);
 	}
 
 	return 0;
@@ -1351,7 +1368,13 @@ static const struct regmap_config fs210x_regmap = {
 	.val_bits		= 16,
 	.max_register		= FS210X_REG_MAX,
 	.val_format_endian	= REGMAP_ENDIAN_BIG,
-	.cache_type		= REGCACHE_MAPLE,
+	/*
+	 * FS1599 di board ini: cache menyebabkan semua tulisan probe/playback
+	 * cuma tersimpan di memori dan chip tidak pernah diprogram (terukur:
+	 * regmap 0x11=0x0300 sementara I2C asli 0x0000). Tanpa cache setiap
+	 * tulis langsung ke chip.
+	 */
+	.cache_type		= REGCACHE_NONE,
 	.volatile_reg		= fs210x_volatile_registers,
 };
 
@@ -1368,7 +1391,7 @@ static int fs210x_detect_device(struct fs210x_priv *fs210x)
 	 * FS1599 melaporkan ID di byte rendah (0x0001), sedangkan FS2104/5S
 	 * di byte tinggi. Cocokkan nilai mentah dulu supaya keduanya jalan.
 	 */
-	if (devid == FS1599_DEVICE_ID) {
+	if (devid == FS1599_DEVICE_ID || devid == FS1599_DEVICE_ID_ALT) {
 		fs210x->devid = FS1599_DEVICE_ID;
 		dev_info(fs210x->dev, "FS1599 detected (fs2104-compatible)\n");
 		return 0;
