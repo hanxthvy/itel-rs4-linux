@@ -162,3 +162,28 @@ dan `spi0.0` punya driver.)
 
 Aturan: jangan memakai `gpioset` untuk pin yang dipakai driver lain. Untuk
 amplifier, pin enable sudah diambil driver fs15xx lewat `enable-gpios`.
+
+## Amplifier board ini menerima I2S3, bukan analog
+
+Vendor memakai `mediatek,spk-i2s = <3 0>`; amplifier (foursemi fs15xx,
+i2c4 0x34) mengambil data dari I2S3, bukan dari pin HP/Lineout PMIC. Konsekuensi:
+routing LoudSPK + DACL On hanya membuat DAC PMIC berbunyi di pin HP - tidak
+sampai ke speaker.
+
+Supaya backend I2S3 benar-benar jalan perlu DUA hal:
+
+1. Route DPCM di machine card: `{"I2S3", NULL, "DL1"}`. Tanpa ini widget I2S3
+   tetap `Off` walau DL1 sedang main; dengan route ini DAPM melaporkan
+   `I2S3: On in 1 out 1` selama playback.
+2. Pinmux pin I2S3. **Ini yang masih kurang di mainline**: driver
+   `drivers/pinctrl/mediatek/pinctrl-mt6789.c` tidak punya satu pun pin audio,
+   dan `pinmux-pins` untuk GPIO50-53 masih `MUX UNCLAIMED`. Jadi I2S3 berjalan
+   di level controller tetapi belum tentu keluar ke pin.
+
+Selama pinmux belum ada, menulis register amplifier tidak akan menolong:
+chip sudah hidup (`i2c4 0x34` menjawab, `0x02 = 0x24`), pin enable HIGH, tetapi
+tidak ada clock/data yang datang.
+
+Catatan driver: chip ini register 8-bit (`reg_bits=8, val_bits=8`). Percobaan
+menulis "unmute 0x0300" dengan `val_bits=16` menimpa dua register sekaligus,
+jadi driver sengaja tidak menulis register apa pun - cukup pin enable.
