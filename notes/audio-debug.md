@@ -140,3 +140,25 @@ Jadi tabel hardware itu WAJIB. Jangan dikembalikan ke enum.
   Upstream punya `sound/soc/codecs/fs210x.c` + `fs-amp-lib.h`, dan ada patch
   foursemi yang menambah dukungan fs15xx; itu jalur berikutnya kalau suara
   masih tidak keluar walau GPIO enable dan routing sudah benar.
+
+## Pin reset touch (GPIO152) dan proses gpioset liar
+
+Percobaan menyalakan amplifier dengan `gpioset` bisa meninggalkan proses yang
+menahan pin. Di board ini yang paling berbahaya GPIO152: itu `reset-gpios` touch
+(active low). Kalau ditahan LOW, driver touch gagal probe dengan
+
+    ft8057s-spi spi0.0: error -EBUSY: no reset gpio
+    ft8057s-spi spi0.0: probe with driver ft8057s-spi failed with error -16
+
+dan IC touch tidak pernah keluar dari reset, sehingga sentuhan mati total
+padahal `/proc/bus/input/devices` masih memperlihatkan `ft8057s-touch`.
+
+Obatnya: `pkill -x gpioset`, lalu bind ulang perangkat SPI
+
+    echo spi0.0 > /sys/bus/spi/drivers/ft8057s-spi/bind
+
+(`smoke-test` sekarang memeriksa dua hal ini: tidak ada proses gpioset liar,
+dan `spi0.0` punya driver.)
+
+Aturan: jangan memakai `gpioset` untuk pin yang dipakai driver lain. Untuk
+amplifier, pin enable sudah diambil driver fs15xx lewat `enable-gpios`.

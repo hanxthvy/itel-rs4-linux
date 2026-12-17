@@ -39,6 +39,18 @@ done
 [ "${PMIC:-0}" = 1 ] && ok "tombol power (pmic-keys)" || bad pmic-keys "event device tidak ada"
 [ "${KPD:-0}" = 1 ] && ok "keypad volume (mt6779)" || bad keypad "event device tidak ada"
 
+# Pin reset touch gampang dipegang proses gpioset liar (pernah bikin touch
+# mati total: driver probe gagal -EBUSY karena reset ditahan LOW), dan pin
+# enable amplifier harus benar-benar HIGH supaya speaker dapat daya.
+if pgrep -x gpioset >/dev/null 2>&1; then
+	bad gpioset "ada proses gpioset yang menahan pin"
+else
+	ok "tidak ada gpioset liar"
+fi
+[ -e /sys/bus/spi/devices/spi0.0/driver ] && ok "driver touch terikat" ||
+	bad touch-driver "spi0.0 tidak punya driver"
+
+
 # ---- audio ----
 if [ -r /proc/asound/cards ] && grep -q mt6789 /proc/asound/cards; then
 	ok "soundcard"
