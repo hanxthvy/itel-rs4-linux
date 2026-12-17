@@ -1270,10 +1270,20 @@
 	clock-frequency = <400000>;
 	status = "okay";
 
+	/*
+	 * Amplifier speaker utama. Vendor memakai foursemi,fs15xx di sini dan
+	 * pin enable extamp_gpio (GPIO151). Driver minimal ada di
+	 * sound/soc/codecs/fs15xx.c; tanpa node ini link "Speaker Codec" di
+	 * kartu suara tidak bisa diikat sehingga backend I2S3 tidak pernah
+	 * jalan dan speaker bisu.
+	 */
 	amp_main: audio-codec@34 {
 		compatible = "foursemi,fs15xx";
 		reg = <0x34>;
-		status = "disabled";	/* TODO: no mainline fs15xx driver */
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Speaker";
+		enable-gpios = <&pio 151 GPIO_ACTIVE_HIGH>;
+		status = "okay";
 	};
 };
 
@@ -1318,13 +1328,17 @@
 		status = "okay";
 	};
 
-	/* speaker smart PA, sama seperti stock DT (richtek,rt5512 @ i2c6 0x5c) */
+	/*
+	 * Node warisan DTBO vendor (richtek,rt5512 @ 0x5c). Tidak ada chip yang
+	 * ACK di alamat ini pada board ini, jadi dimatikan supaya probe-nya
+	 * tidak menghasilkan "chip id check fail" tiap boot.
+	 */
 	spk: speaker_amp@5c {
 		compatible = "richtek,rt5512";
 		#sound-dai-cells = <0>;
 		reg = <0x5c>;
 		sound-name-prefix = "Left";
-		status = "okay";
+		status = "disabled";
 	};
 };
 
@@ -1815,7 +1829,7 @@
 		mediatek,spk-i2s = <3 0>;
 
 		mediatek,speaker-codec {
-			sound-dai = <&spk>;
+			sound-dai = <&amp_main>;
 		};
 	};
 };

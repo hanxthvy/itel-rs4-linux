@@ -6,7 +6,10 @@
 # enabled"), jadi semua aplikasi jadi hening walau kartu suara terdaftar.
 set -u
 M=/lib/modules/$(uname -r)/extra/audio
-for m in snd-soc-mtk-common snd-soc-mt6358 snd-soc-rt5512 snd-soc-mt6789-afe mt6789-mt6366; do
+# urutan penting: amplifier speaker harus terdaftar SEBELUM kartu suara
+# (mt6789-mt6366). Kalau tidak, link "Speaker Codec" gagal diikat dan backend
+# I2S3 tidak pernah jalan - speaker bisu walau semua mixer tampak benar.
+for m in snd-soc-mtk-common snd-soc-mt6358 snd-soc-fs15xx snd-soc-mt6789-afe mt6789-mt6366; do
 	[ -e "$M/$m.ko" ] || continue
 	lsmod | grep -q "^$(echo $m | tr - _) " && continue
 	insmod "$M/$m.ko" 2>/dev/null
@@ -27,8 +30,13 @@ for k in 'ADDA_DL_CH1 DL1_CH1' 'ADDA_DL_CH2 DL1_CH2' \
 	 'ADDA_DL_CH1 DL12_CH1' 'ADDA_DL_CH2 DL12_CH2'; do
 	amixer -c "$C" -q sset "$k" on 2>/dev/null
 done
-amixer -c "$C" -q sset 'HPL Mux' 'Audio Playback' 2>/dev/null
-amixer -c "$C" -q sset 'HPR Mux' 'Audio Playback' 2>/dev/null
+# Speaker board ini lewat jalur LoudSPK PMIC: DACL/DACR -> HPL/HPR Mux
+# (LoudSPK Playback) -> LINEOUT x HSSPK -> amplifier luar -> speaker.
+# Kalau mux-nya 'Audio Playback' (mode headphone), pin HP tetap proteksi
+# short-circuit dan amplifier tidak dapat sinyal.
+amixer -c "$C" -q cset 'name=HPL Mux' 'LoudSPK Playback' 2>/dev/null
+amixer -c "$C" -q cset 'name=HPR Mux' 'LoudSPK Playback' 2>/dev/null
+amixer -c "$C" -q sset 'Lineout' on 2>/dev/null
 # 'Headphone' bukan kontrol simple: `sset Headphone` tidak pernah cocok dan
 # gagal diam-diam (volumenya tetap 0). Pakai nama lengkapnya.
 amixer -c "$C" -q cset "name=Headphone Volume" 18 2>/dev/null

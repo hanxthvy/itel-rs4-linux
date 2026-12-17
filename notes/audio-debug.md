@@ -72,6 +72,47 @@ Catatan riwayat: audio sempat jalan dengan commit `cab18ec`. Semua regresi
 setelahnya berasal dari (a) penggantian rate transform, (b) `alsactl restore`,
 (c) amp tidak pernah di-enable.
 
+## Akar sebenarnya speaker bisu: jalur LoudSPK PMIC + amplifier tanpa driver
+
+Rantai yang benar di board ini bukan ADDA mode headphone, melainkan:
+
+    DACL/DACR -> HPL/HPR Mux = "LoudSPK Playback" -> LINEOUT L/R HSSPK
+              -> amplifier luar (GPIO151 enable) -> speaker
+
+Bukti DAPM saat playback (yang harus semuanya `On`):
+
+    DACL: On  in 1 out 3
+    HPL Mux: On  in 1 out 3
+    LINEOUT L HSSPK: On  in 1 out 1
+    gpio-151 ... out hi
+
+Tiga kesalahan yang membuat hening:
+
+1. `HPL Mux`/`HPR Mux` diset `Audio Playback` (mode headphone). Di mode itu
+   pin HP masih proteksi short-circuit, jadi amplifier tidak dapat sinyal.
+   Harus `LoudSPK Playback`.
+2. `gpio-151` (pin `enable` amplifier) LOW. Pin ini tidak pernah dipegang
+   siapa pun setelah reboot, jadi amplifier mati - dan semua register I2C-nya
+   terbaca 0x00, tulisan `0x0e=0x0300` hilang lagi.
+3. `i2c4 0x34` tidak punya driver. Node DT `amp_main` masih `disabled` dan
+   mainline tidak punya driver `foursemi,fs15xx`, sehingga chip tidak pernah
+   di-unmute.
+
+Perbaikan permanen: driver minimal `sound/soc/codecs/fs15xx.c`
+(`foursemi,fs15xx`) yang mengambil `enable-gpios` dan menulis `0x0e = 0x0300`
+saat probe, node DT `amp_main` di `i2c4 0x34` diaktifkan, dan
+`miko-audio-init` memakai mux `LoudSPK Playback` + `Lineout on`.
+
+Catatan: node `spk: speaker_amp@5c` (`richtek,rt5512`) warisan DTBO vendor
+dimatikan - tidak ada chip yang ACK di 0x5c pada board ini.
+
+## Cara memeriksa tanpa speaker (tanpa telinga)
+
+`devmem <addr>` (TANPA argumen kedua) untuk baca register AFE. Keadaan sehat
+saat playback 48k: `0x1121004c = 0a313020`, `0x11210108 = 73001803`.
+DAPM: `/sys/kernel/debug/asoc/mt6789-mt6366/mt6358-sound/dapm/*` - cari baris
+`DACL`, `HPL Mux`, `LINEOUT L HSSPK`; semuanya harus `On` selama playback.
+
 ## Jebakan alat ukur (ini yang paling mahal)
 
 `devmem` di image ini sintaksnya **`devmem <addr> [value]`** — argumen kedua
