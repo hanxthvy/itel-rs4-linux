@@ -4,4 +4,5 @@
 # aplikasi hening walau kartu suara sudah terdaftar.
 exec 2>&1
 /usr/local/bin/miko-audio-init
-exec chpst -b audio pause
+# jaga pinmux I2S3 tetap mode 2 (lihat catatan di miko-audio-init)
+exec /usr/local/bin/miko-audio-init watch

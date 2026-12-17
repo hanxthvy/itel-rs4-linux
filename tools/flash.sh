@@ -13,6 +13,7 @@ echo "== image $(md5sum "$IMG")"
 $SCP "$IMG" "$H:/tmp/b.img"
 # skrip rootfs ikut diperbarui supaya HP tidak memakai versi lama
 $SCP "$REPO/boot/miko-audio-init" "$REPO/boot/miko-vol" "$H:/usr/local/bin/"
+$SCP "$REPO/boot/sv-audio-run" "$H:/etc/sv/audio/run"
 $SSH "$H" 'chmod +x /usr/local/bin/miko-audio-init /usr/local/bin/miko-vol
 	dd if=/tmp/b.img of=/dev/disk/by-partlabel/boot_a bs=1M conv=fsync 2>&1 | tail -1
 	sync; reboot' || true

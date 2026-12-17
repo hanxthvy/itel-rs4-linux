@@ -5,6 +5,9 @@
 # ADDA_DL_CH1/CH2 DL1_CH1/CH2 menyala PCM menolak dibuka ("no backend DAIs
 # enabled"), jadi semua aplikasi jadi hening walau kartu suara terdaftar.
 set -u
+# runit memberi PATH minim; devmem ada di /usr/local/bin
+PATH="$PATH:/usr/local/bin:/usr/sbin:/sbin"
+export PATH
 # Modul audio dikirim di image (/ko/audio). /lib/modules hanya cadangan untuk
 # modul yang dipasang manual; jangan bergantung padanya, dulu isinya hilang
 # begitu rootfs ditulis ulang dan audio mati tanpa jejak di git.
@@ -88,9 +91,11 @@ amux() {
 
 # Pin 50..52 kembali ke mode 0 kalau ada yang me-reset register GPIO_MODE
 # setelah audio init jalan (terukur: 0x22244 -> 0x44, speaker langsung bisu).
-# Jadi jaga terus: pasang ulang tiap 30 detik di latar belakang.
+# Service audio memanggil `miko-audio-init watch` yang menjaga ini terus.
 amux
-(while :; do sleep 30; amux; done) &
+if [ "${1:-}" = watch ]; then
+	while :; do sleep 30; amux; done
+fi
 
 # Amp speaker: DAPM tetap Off tanpa switch ini walau routing benar.
 amixer -c "$C" -q sset 'Ext_Speaker_Amp' on 2>/dev/null

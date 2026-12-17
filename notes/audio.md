@@ -33,10 +33,14 @@ Vendor memakai `mediatek,spk-i2s = <3 0>`, jadi bukan lewat jalur analog PMIC.
                    nilai benar: 0x00022244
 
    PENTING: jangan taruh `pinctrl-names`/`pinctrl-0` untuk I2S3 di node
-   `&afe_sound`. State "off" yang jadi default dipakai AFE saat runtime-suspend
-   dan mengembalikan pin ke mode 0 (terukur: `0x22244 -> 0x44` beberapa menit
-   setelah boot, speaker bisu tanpa gejala lain). `amux()` sudah ditambah retry
-   di 5..160 detik, tapi akar masalahnya ya state DT itu; sekarang sudah dihapus.
+   `&afe_sound` (state "off" yang jadi default dipakai AFE saat runtime-suspend
+   dan mengembalikan pin ke mode 0). Sudah dihapus dari dts.
+   Masih ada yang me-reset `GPIO_MODE` ke `0x44` setelah boot (belum ketemu
+   pelakunya), jadi `sv-audio-run` sekarang menjalankan
+   `miko-audio-init watch` yang memasang ulang `amux()` tiap 30 detik.
+   Jebakan yang bikin watchdog ini diam-diam tidak jalan: PATH runit tidak
+   memuat `/usr/local/bin`, padahal `devmem` ada di situ. Skrip sekarang
+   menambahkan PATH sendiri.
 
 3. **Amplifier**: driver mainline `fs210x` + tiga patch lokal
    (`drivers/codecs/foursemi/fs210x.c`):
