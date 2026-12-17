@@ -85,7 +85,15 @@ amux() {
 	new=$(( (cur & ~0x22244) | 0x22244 ))  # pin 48/49 juga mode 4 (dari bootloader)
 	[ "$new" = "$cur" ] || devmem 0x10005360 "$(printf '0x%08x' "$new")" >/dev/null
 }
+
+# Service audio jalan sangat awal, sedangkan beberapa driver (pinctrl/GPIO)
+# baru meng-request pin 50..52 setelah itu dan mengembalikan GPIO_MODE ke
+# 0x44 (terukur di boot dingin: audio init menulis 0x22244, beberapa detik
+# kemudian kembali 0x44). Pasang ulang beberapa kali selama menit pertama.
 amux
+for d in 5 10 20 40 80 160; do
+	(sleep "$d"; amux) &
+done
 
 # Amp speaker: DAPM tetap Off tanpa switch ini walau routing benar.
 amixer -c "$C" -q sset 'Ext_Speaker_Amp' on 2>/dev/null
