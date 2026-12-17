@@ -44,6 +44,14 @@ Aturan: jangan pernah menaruh modul CONNSYS di initramfs (probe wedge + panic=10
 = reset loop tanpa konsol). Build script menolak kalau `$INITRD/ko/connsys`
 tidak kosong.
 
+## Jaringan dan urutan rute
+
+`boot/init` memasang IP statis usb0 (10.15.19.82) dan default route lewat
+laptop dengan **metric 1000** - hanya cadangan. Kalau metric-nya 0 (perilaku
+lama), dhcpcd untuk wlan0 gagal memasang default route (EEXIST) sehingga
+internet mati begitu kabel USB dicabut. `netaid` sekarang juga memasang ulang
+default route lewat wlan0 kalau wlan0 punya IP tapi rutenya tidak ada.
+
 ## Perintah yang paling sering dipakai
 
     tools/build-s666ln.sh boot
