@@ -31,6 +31,13 @@ amixer -c "$C" -q sset 'HPL Mux' 'Audio Playback' 2>/dev/null
 amixer -c "$C" -q sset 'HPR Mux' 'Audio Playback' 2>/dev/null
 amixer -c "$C" -q sset 'Headphone' 18 2>/dev/null
 amixer -c "$C" -q sset 'Lineout' 12 2>/dev/null
-# Jangan sentuh ADDA_DL_GAIN: itu volume utama yang diatur miko-vol,
-# menimpanya di sini akan mengembalikan volume ke 100% tiap boot.
+# ADDA_DL_GAIN adalah volume utama (diatur miko-vol lewat tombol samping) dan
+# kembali 0 tiap boot karena ALSA tidak menyimpannya. Tanpa ini speaker hening
+# setelah reboot sampai tombol volume ditekan belasan kali.
+if [ -f /var/lib/alsa/miko.state ] &&
+	alsactl -f /var/lib/alsa/miko.state restore >/dev/null 2>&1; then
+	:
+else
+	amixer -c "$C" -q sset 'ADDA_DL_GAIN' 60% 2>/dev/null
+fi
 exit 0

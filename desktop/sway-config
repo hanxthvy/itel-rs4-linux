@@ -1,0 +1,181 @@
+# Sway rice — port dari omarchy-void (lentra0), tema kanagawa
+# ~/.config/sway/config  di itel RS4 (S666LN, DSI-1 720x1612, sentuh saja)
+#
+# Yang sama dengan laptop: tema, gaps, border, dan seluruh efek swayfx (blur,
+# shadow, corner radius, animasi). Yang berbeda:
+#   - islet, mako, swayosd, quickshell islet, amoeba, chromium, code, yazi,
+#     hermes, portal-pipewire tidak ada di mesin ini
+#   - bar-nya mikobar versi HP (quickshell), bukan quickshell laptop
+#   - tidak ada keyboard fisik: wvkbd jalan sebagai keyboard layar, dan
+#     workspace dipilih dengan menyentuh titik di bar
+#   - font CaskaydiaCove tidak terpasang, pakai DejaVu Sans Mono
+
+set $mod Mod4
+set $term alacritty
+set $menu fuzzel
+
+### Tampilan (kanagawa)
+set $bg     #1f1f28
+set $wall   /root/wallpapers/wall.jpg
+set $fg     #dcd7ba
+set $accent #7e9cd8
+set $urgent #c34043
+set $inact  #2a2a37
+
+# title bar sebelumnya 25 px (padding 6 4 + font 10); dikecilkan ~50% jadi 13 px
+font pango:CaskaydiaCove Nerd Font 6
+
+gaps inner 5
+gaps outer 10
+smart_gaps on
+smart_borders on
+
+# swayfx: animasi buka/tutup window (macOS-ish fade), 0 = mati
+animation_duration_ms 180
+
+default_border pixel 2
+# Jendela melayang pakai title bar bawaan sway (bukan digambar quickshell):
+# bisa diseret untuk memindahkan jendela.
+default_floating_border normal 2
+
+client.focused          $accent $accent $bg    $accent $accent
+client.focused_inactive $inact $inact $fg     $inact $inact
+client.unfocused        $inact $inact $fg     $inact $inact
+client.urgent           $urgent $urgent $fg   $urgent $urgent
+client.placeholder      $bg $bg $fg $bg $bg
+
+titlebar_border_thickness 1
+# judul dibikin setipis mungkin: padding 6 4 + garis 2 bikin deko 25 px,
+# seperempat tinggi layar logis (360)
+titlebar_padding 5 1
+
+### Efek kaca (swayfx) — sama persis dengan laptop
+animation_duration_ms 250
+blur disable
+blur_xray enable
+blur_passes 2
+blur_radius 7
+blur_noise 0.0
+blur_brightness 0.95
+blur_contrast 0.9
+blur_saturation 1.1
+shadows enable
+shadow_blur_radius 18
+shadow_color #00000055
+corner_radius 8
+smart_corner_radius enable
+
+# Transparansi hanya untuk alacritty. Window lain solid (blur cuma kelihatan kalau transparan).
+for_window [app_id="Alacritty"] opacity 0.86
+for_window [class="Alacritty"] opacity 0.86
+
+layer_effects "mikobar" {
+    blur disable
+    shadows enable
+    corner_radius 0
+}
+layer_effects "fuzzel" {
+    blur disable
+    shadows enable
+    corner_radius 10
+}
+
+### Output
+# Satu panel, landscape: 720x1612 dengan transform 90 dan scale 2 ->
+# area logis 806x360.
+output DSI-1 {
+    transform 90
+    scale 2
+    # fill: gambar 735x471 ditaruh di layar 1612x720 tanpa distorsi, sisi
+    # yang lebih lebar dipotong
+    bg $wall fill
+}
+
+### Autostart
+# Sengaja tidak ada alacritty dan tidak ada keyboard layar: keduanya dibuka
+# dari tombol di bar (">_" dan "kb"), jadi desktop bersih saat boot.
+exec quickshell -c mikobar -n -d
+# OSD volume/brightness: dipanggil miko-vol (tombol samping kiri) dan
+# miko-bright. Tanpa server ini tombol tetap mengubah volume, tapi tidak
+# ada indikator di layar.
+exec swayosd-server
+
+### Aplikasi
+bindsym $mod+Return exec $term
+bindsym $mod+d exec $menu
+bindsym $mod+T exec $term -e btop
+bindsym $mod+N exec $term -e nvim
+
+### Window
+floating_modifier $mod
+bindsym $mod+Q kill
+bindsym $mod+F fullscreen toggle
+bindsym $mod+A exec /usr/local/bin/miko-float
+bindsym $mod+s layout toggle split
+bindsym $mod+Shift+Space floating toggle
+
+### Fokus
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+### Pindah window
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+### Workspace
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+
+### Resize
+mode "resize" {
+    bindsym Left resize shrink width 10px
+    bindsym Down resize grow height 10px
+    bindsym Up resize shrink height 10px
+    bindsym Right resize grow width 10px
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+bindsym $mod+R mode "resize"
+
+### Scratchpad
+bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+minus scratchpad show
+
+### Screenshot
+bindsym $mod+Shift+A exec sh -c 'mkdir -p /root/Pictures/Screenshots && grim /root/Pictures/Screenshots/$(date +%Y%m%d-%H%M%S).png'
+
+### Reload / keluar
+bindsym $mod+Shift+C reload
+bindsym $mod+Shift+E exec swaymsg exit
+
+### Volume (tombol samping kiri: KPD matrix)
+# Tombol volume ditangani service miko-keys (membaca /dev/input/event2
+# langsung), jadi TIDAK dipasang ulang di sini: kalau sway juga mengeksekusi
+# miko-vol, satu tekan akan menaikkan volume dua langkah.
+# Keymap DT: (row 0, col 1) = KEY_VOLUMEDOWN, (row 1, col 1) = KEY_VOLUMEUP.
+
+### Input
+# Panel sentuh dipetakan ke output; tidak ada touchpad terpisah di HP.
+input type:touch {
+    map_to_output DSI-1
+}
+input type:touchpad {
+    tap enabled
+    natural_scroll enabled
+}
+input type:keyboard {
+    xkb_layout us
+}
+
+### Window rules
+for_window [app_id="fuzzel"] floating enable

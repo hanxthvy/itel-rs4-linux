@@ -1821,15 +1821,21 @@
 };
 
 /*
- * Tombol volume: KPD matrix. vendor dtbo: hw-map-num = 72 (8x9),
- * hw-init-map[0] = 0x72 (KEY_VOLUMEDOWN), [1] = 0x73 (KEY_VOLUMEUP).
- * Mainline mt6779-keypad menghitung row = key/9, col = key%9, jadi
- * keduanya jatuh di row 0 col 0 dan row 0 col 1.
+ * Tombol volume: KPD matrix 8x9, 72 tombol.
+ *
+ * mt6779-keypad memakai indeks tombol linier: nomor tombol = indeks bit
+ * register (16 bit per register), lalu row = key / num-cols, col = key % num-cols,
+ * dan scancode = (row << row_shift) | col dengan row_shift = 4 (9 kolom).
+ *
+ * Vendor (firmware dtbo) memakai hw-init-map[0] = 0x72 (KEY_VOLUMEDOWN) dan
+ * hw-init-map[1] = 0x73 (KEY_VOLUMEUP), jadi tombolnya ada di indeks 0 dan 1,
+ * yaitu (row 0, col 0) dan (row 0, col 1).
  */
 &keypad {
 	status = "okay";
 	keypad,num-rows = <8>;
 	keypad,num-columns = <9>;
-	linux,keymap = <0x00000072 0x00000173>;
+	/* (0,0) = volume down (114), (0,1) = volume up (115) */
+	linux,keymap = <0x00000072 0x00010073>;
 	debounce-delay-ms = <16>;
 };

@@ -1,12 +1,60 @@
 #!/bin/sh
-# miko-vol — naik/turun volume speaker lewat kcontrol ADDA_DL_GAIN.
-# ADDA_DL_GAIN yang dipakai, bukan "Headphone": jalur speaker keluar lewat
-# ADDA, sementara Headphone hanya untuk colokan headset.
+# miko-vol — volume speaker dari tombol samping (KPD matrix -> XF86Audio*).
+#
+# Volume sebenarnya ada di kcontrol ADDA_DL_GAIN (jalur speaker lewat ADDA);
+# "Headphone" hanya untuk colokan headset. Setelah gain diubah, OSD muncul
+# lewat swayosd-client --custom-progress supaya angka di layar sama dengan
+# gain asli. Mesin ini tanpa PulseAudio/PipeWire, jadi --output-volume
+# SwayOSD tidak bisa dipakai (butuh wpctl/pactl).
 C=0
+STEP=5
+
+pct() {
+	amixer -c $C sget 'ADDA_DL_GAIN' 2>/dev/null |
+		sed -n 's/.*Mono: [0-9]* \[\([0-9]*\)%\].*/\1/p' | head -1
+}
+
 case "$1" in
-	up) amixer -c $C -q sset 'ADDA_DL_GAIN' 5%+ ;;
-	down) amixer -c $C -q sset 'ADDA_DL_GAIN' 5%- ;;
-	mute) amixer -c $C -q sset 'ADDA_DL_GAIN' toggle ;;
-	*) echo "pakai: miko-vol up|down|mute"; exit 2 ;;
+up | down | mute) ;;
+*)
+	echo "pakai: miko-vol up|down|mute"
+	exit 2
+	;;
 esac
-amixer -c $C sget 'ADDA_DL_GAIN' | sed -n 's/.*Mono: //p'
+
+cur=$(pct)
+[ -n "$cur" ] || cur=0
+
+if [ "$1" = mute ]; then
+	[ "$cur" -eq 0 ] && p=30 || p=0
+else
+	if [ "$1" = up ]; then p=$((cur + STEP)); else p=$((cur - STEP)); fi
+	[ "$p" -gt 100 ] && p=100
+	[ "$p" -lt 0 ] && p=0
+fi
+
+amixer -c $C -q sset 'ADDA_DL_GAIN' "$p%" >/dev/null 2>&1
+
+# simpan state supaya volume bertahan setelah reboot (miko-audio-init yang
+# memulihkannya); dijalankan latar agar OSD tidak tertunda
+alsactl -f /var/lib/alsa/miko.state store >/dev/null 2>&1 &
+
+if [ "$p" -eq 0 ]; then
+	icon=audio-volume-muted-symbolic
+elif [ "$p" -lt 34 ]; then
+	icon=audio-volume-low-symbolic
+elif [ "$p" -lt 67 ]; then
+	icon=audio-volume-medium-symbolic
+else
+	icon=audio-volume-high-symbolic
+fi
+
+if command -v swayosd-client >/dev/null 2>&1; then
+	swayosd-client \
+		--custom-icon "$icon" \
+		--custom-progress "$(awk -v p="$p" 'BEGIN{printf "%.2f", p/100}')" \
+		--custom-progress-text "$p%" \
+		--custom-message "Volume" >/dev/null 2>&1 &
+fi
+
+echo "$p"

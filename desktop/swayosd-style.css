@@ -1,0 +1,66 @@
+/* OSD swayosd — versi kecil untuk panel 6" (skala layar 2x, jadi tiap px
+   CSS menjadi 2 px fisik).
+
+   Awalan window#osd wajib: style bawaan SwayOSD memakai selektor
+   window#osd progressbar / window#osd image, jadi aturan tanpa awalan
+   kalah spesifisitas dan ukuran OSD tidak ikut mengecil. */
+window#osd {
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(22, 22, 26, 0.92);
+}
+
+window#osd #container {
+  margin: 3px;
+}
+
+window#osd image,
+window#osd label {
+  color: #ffffff;
+}
+
+window#osd image {
+  -gtk-icon-size: 7px;
+  min-width: 7px;
+  min-height: 7px;
+}
+
+window#osd label {
+  font-size: 6pt;
+  margin: 0 2px;
+}
+
+window#osd progressbar,
+window#osd segmentedprogress {
+  min-width: 34px;
+  min-height: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+}
+
+window#osd trough,
+window#osd segment {
+  min-height: inherit;
+  border: none;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+window#osd progress,
+window#osd segment.active {
+  min-height: inherit;
+  border: none;
+  border-radius: inherit;
+  background: #ffffff;
+}
+
+window#osd segment {
+  margin-left: 2px;
+}
+
+window#osd segment:first-child {
+  margin-left: 0;
+}
