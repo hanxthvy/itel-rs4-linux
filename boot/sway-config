@@ -94,7 +94,7 @@ output DSI-1 {
 ### Autostart
 # Sengaja tidak ada alacritty dan tidak ada keyboard layar: keduanya dibuka
 # dari tombol di bar (">_" dan "kb"), jadi desktop bersih saat boot.
-exec quickshell -c mikobar -n -d
+exec /usr/local/bin/miko-bar
 
 ### Aplikasi
 bindsym $mod+Return exec $term

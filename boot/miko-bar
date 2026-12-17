@@ -1,0 +1,14 @@
+#!/bin/sh
+# miko-bar - jalankan bar quickshell dengan SWAYSOCK yang benar.
+#
+# Di mesin ini `exec` di config sway tidak mewariskan SWAYSOCK, jadi semua
+# `swaymsg` yang dipanggil bar (pindah workspace, Melayang, Penuh, Tutup,
+# rotasi layar) gagal dengan "Unable to retrieve socket path". Socket dicari
+# sendiri: $XDG_RUNTIME_DIR/sway-ipc.<uid>.<pid>.sock.
+if [ -z "$SWAYSOCK" ]; then
+    for s in "$XDG_RUNTIME_DIR"/sway-ipc.*.sock; do
+        [ -S "$s" ] && SWAYSOCK=$s && break
+    done
+    export SWAYSOCK
+fi
+exec quickshell -c mikobar -n -d

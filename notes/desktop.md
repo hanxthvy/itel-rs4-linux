@@ -17,6 +17,13 @@ Service di `/var/service`: `sway` (`boot/sv-sway-run`), `audio`, `miko-keys`,
 `wpa_supplicant`, `dhcpcd`, `netaid`, `sshd`, `gadget-shell`, `bluetoothd`,
 `chronyd`, plus agetty.
 
+Bar dijalankan lewat `/usr/local/bin/miko-bar` (dulu `exec quickshell ...`
+langsung di config sway). Di mesin ini `exec` sway tidak mewariskan `SWAYSOCK`,
+jadi `swaymsg` dari dalam bar (pindah workspace, Super, Melayang, Penuh, Tutup,
+Rotasi) gagal "Unable to retrieve socket path" - kartu Pintasan diam saja.
+`miko-bar` mencari `$XDG_RUNTIME_DIR/sway-ipc.*.sock` sendiri lalu exec
+quickshell.
+
 Sway run script wajib:
 - buat `/run/user/0` mode 0700 dan `export XDG_RUNTIME_DIR` (sway abort tanpa itu)
 - `export HOME=/root`; tanpa HOME sway membaca `/etc/sway/config` ($term=foot)
