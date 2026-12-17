@@ -218,3 +218,33 @@ Sekarang `miko-audio-init` mengerjakan mux ini setiap boot, dan
 - `boot/init` sekarang menyalin `/ko` ke rootfs dengan `cp -a`, bukan `cp -an`.
   Dengan `-n` modul baru tidak pernah menggantikan yang usang, dan dulu itu
   sebabnya fitur yang sudah jalan bisa "hilang" tanpa jejak di git.
+
+## FS1599: kenapa audio akhirnya bisa keluar (17 Des 2026)
+
+Chip di `i2c4 0x34` melaporkan dirinya FS1599 (FS2104-compatible), jadi driver
+mainline `fs210x` dipakai, bukan driver buatan sendiri. Tiga bug berlapis yang
+bikin speaker bisu walau semuanya "terlihat benar":
+
+1. **Tidak ada dai_link amplifier.** Mainline tidak punya link `Speaker Codec`
+   milik vendor, jadi DAI amp tidak pernah `hw_params`/`trigger`. Perbaikan:
+   amp ditempelkan ke backend `Hostless_ADDA_DL_I2S_OUT`
+   (`snd_soc_of_get_dai_link_codecs` dari subnode `mediatek,speaker-codec`,
+   balikan `-EPROBE_DEFER` diteruskan supaya kartu coba lagi).
+2. **Polaritas reset terbalik.** `reset-gpios` GPIO151 harus `GPIO_ACTIVE_LOW`.
+   Dengan ACTIVE_HIGH, `gpiod_set_value(0)` justru menahan chip di reset:
+   semua register baca 0x00 dan semua tulisan ditolak, tapi chip tetap
+   menjawab I2C (0x0f = 0x34), jadi mudah disalahartikan sebagai "chipnya beda".
+3. **Regmap cache.** `REGCACHE_MAPLE` membuat tulisan probe/playback hanya
+   masuk memori: regmap debugfs menunjukkan `0x11 = 0x0300` padahal I2C asli
+   `0x0000`. Dengan `REGCACHE_NONE` tulisan langsung sampai ke chip.
+
+Urutan start-up yang dipakai (vendor, ditulis di probe selama chip belum
+di-lock): `0x1f = 0xCA91` (unlock) -> `0xc0 = 0x0010` -> `0x10 = 0x0000` ->
+volume `0x39`/`0x3a = 0x9E40` -> `0x17 = 0x9000` (48k) -> `0x11 = 0x00C0`
+(play) -> `0xc0 = 0x0000`. `0x1f` sengaja TIDAK dikunci kembali: kalau
+di-lock, `amixer` tidak bisa mengubah volume dan gagal diam-diam.
+
+Catatan diagnostik: `0x03` (DEVID) terbaca `0x0001` saat chip hidup normal dan
+`0x000D` pada keadaan lain; deteksi menerima keduanya. Firmware vendor
+`fs1599.fsm` ditolak `fs-amp-lib` (checksum, bukan format `fs_fwm`) - probe
+tetap lanjut tanpa scene, dan suara keluar normal.
