@@ -17,7 +17,15 @@ echo "s666ln: init start" > /dev/kmsg 2>/dev/null
 # Loading it as a module (not built-in) is deliberate: built-in deadlocks on the
 # DSI state the bootloader leaves behind.
 [ -e /ko/panel.ko ] && insmod /ko/panel.ko 2>/dev/null
-sleep 1
+
+# Tunggu panel benar-benar siap, bukan sleep buta: DRM mengambil alih
+# framebuffer dalam hitungan milidetik, dan sleep 1 di sini membuang ~1 detik
+# waktu boot (terukur: /etc/runit/1 baru jalan di uptime 5,4 s).
+i=0
+while [ $i -lt 30 ] && [ ! -e /dev/fb0 ]; do
+	sleep 0.05
+	i=$((i + 1))
+done
 
 G=/sys/kernel/config/usb_gadget/g1
 UDC=$(ls /sys/class/udc 2>/dev/null | head -1)
@@ -41,7 +49,13 @@ echo 02:00:00:00:00:01 > $G/functions/ncm.usb0/host_addr
 ln -sf $G/functions/ncm.usb0 $G/configs/c.1/ncm.usb0 2>/dev/null
 
 [ -n "$UDC" ] && echo "$UDC" > $G/UDC 2>/dev/null
-sleep 1
+
+# Tunggu tty gadget muncul (maks 1,5 s) daripada sleep 1 tetap.
+i=0
+while [ $i -lt 30 ] && [ ! -e /dev/ttyGS0 ]; do
+	sleep 0.05
+	i=$((i + 1))
+done
 ip link set usb0 up 2>/dev/null
 ip addr add 10.15.19.82/24 dev usb0 2>/dev/null
 ip route add default via 10.15.19.1 dev usb0 2>/dev/null
@@ -53,7 +67,7 @@ ip route add default via 10.15.19.1 dev usb0 2>/dev/null
 mkdir -p /mnt
 ROOT=""
 NATIVE=""
-if mount -t ext4 -o rw /dev/sdc65 /mnt 2>/dev/null; then
+if mount -t ext4 -o rw,noatime /dev/sdc65 /mnt 2>/dev/null; then
 	# Void is the main userland now: xbps, runit, working WiFi. The Alpine root
 	# stays as a fallback and is used when /voidroot/.boot-alpine exists.
 	if [ -x /mnt/voidroot/sbin/init ] && [ ! -e /mnt/voidroot/.boot-alpine ]; then
@@ -67,7 +81,7 @@ if mount -t ext4 -o rw /dev/sdc65 /mnt 2>/dev/null; then
 fi
 if [ -z "$ROOT" ]; then
 	umount /mnt 2>/dev/null
-	if mount -t ext4 -o rw /dev/sdc64 /mnt 2>/dev/null && [ -x /mnt/void/sbin/init ]; then
+	if mount -t ext4 -o rw,noatime /dev/sdc64 /mnt 2>/dev/null && [ -x /mnt/void/sbin/init ]; then
 		ROOT=/mnt/void
 	fi
 fi

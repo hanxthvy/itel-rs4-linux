@@ -19,4 +19,9 @@ done
 # /bin/wifi-up insmods them once the shell is up, never from the initramfs.
 [ -x /bin/wifi-up ] && /bin/wifi-up > /var/log/wifi.log 2>&1 &
 
+# Driver wlan vendor menulis ratusan baris INFO per detik (dmesg-nya cuma
+# 1023 baris dan seluruh timeline boot tertimpa). Console tetap 7 saat boot
+# supaya log bring-up terlihat; setelah sistem naik, turunkan ke 4.
+dmesg -n 4 2>/dev/null
+
 exit 0

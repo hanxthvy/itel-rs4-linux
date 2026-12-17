@@ -1,11 +1,9 @@
 #!/bin/sh
-# miko-vol — volume speaker dari tombol samping (KPD matrix -> XF86Audio*).
+# miko-vol — volume speaker dari tombol samping (KPD matrix -> KEY_VOLUME*).
 #
 # Volume sebenarnya ada di kcontrol ADDA_DL_GAIN (jalur speaker lewat ADDA);
-# "Headphone" hanya untuk colokan headset. Setelah gain diubah, OSD muncul
-# lewat swayosd-client --custom-progress supaya angka di layar sama dengan
-# gain asli. Mesin ini tanpa PulseAudio/PipeWire, jadi --output-volume
-# SwayOSD tidak bisa dipakai (butuh wpctl/pactl).
+# "Headphone" hanya untuk colokan headset. Setelah gain diubah, persen
+# ditulis ke /run/miko-osd dan OSD mikobar (quickshell) yang menampilkannya.
 C=0
 STEP=5
 
@@ -39,22 +37,10 @@ amixer -c $C -q sset 'ADDA_DL_GAIN' "$p%" >/dev/null 2>&1
 # memulihkannya); dijalankan latar agar OSD tidak tertunda
 alsactl -f /var/lib/alsa/miko.state store >/dev/null 2>&1 &
 
-if [ "$p" -eq 0 ]; then
-	icon=audio-volume-muted-symbolic
-elif [ "$p" -lt 34 ]; then
-	icon=audio-volume-low-symbolic
-elif [ "$p" -lt 67 ]; then
-	icon=audio-volume-medium-symbolic
-else
-	icon=audio-volume-high-symbolic
-fi
-
-if command -v swayosd-client >/dev/null 2>&1; then
-	swayosd-client \
-		--custom-icon "$icon" \
-		--custom-progress "$(awk -v p="$p" 'BEGIN{printf "%.2f", p/100}')" \
-		--custom-progress-text "$p%" \
-		--custom-message "Volume" >/dev/null 2>&1 &
-fi
+# OSD digambar mikobar (quickshell). Cukup tulis persen ke berkas ini:
+# FileView di shell.qml memantau perubahannya. Dulu di sini memanggil
+# swayosd-client, tapi window SwayOSD dipatok 250 px sehingga pill-nya besar
+# dan tidak bisa dikecilkan lewat CSS.
+printf '%s' "$p" >/run/miko-osd 2>/dev/null
 
 echo "$p"

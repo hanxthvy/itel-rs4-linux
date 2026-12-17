@@ -98,7 +98,9 @@ exec quickshell -c mikobar -n -d
 # OSD volume/brightness: dipanggil miko-vol (tombol samping kiri) dan
 # miko-bright. Tanpa server ini tombol tetap mengubah volume, tapi tidak
 # ada indikator di layar.
-exec swayosd-server
+# OSD volume digambar mikobar (quickshell) lewat /run/miko-osd, jadi
+# swayosd-server tidak dijalankan lagi: window-nya dipatok 250 px dan
+# pill-nya tidak bisa dikecilkan lewat CSS.
 
 ### Aplikasi
 bindsym $mod+Return exec $term
