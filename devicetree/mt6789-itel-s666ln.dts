@@ -1278,11 +1278,13 @@
 	 * jalan dan speaker bisu.
 	 */
 	amp_main: audio-codec@34 {
-		compatible = "foursemi,fs15xx";
+		compatible = "foursemi,fs2105s";
 		reg = <0x34>;
 		#sound-dai-cells = <0>;
 		sound-name-prefix = "Speaker";
-		enable-gpios = <&pio 151 GPIO_ACTIVE_HIGH>;
+		/* GPIO151 = extamp_gpio vendor, aktif tinggi = amplifier hidup. */
+		reset-gpios = <&pio 151 GPIO_ACTIVE_HIGH>;
+		firmware-name = "foursemi/fs1599.fsm";
 		status = "okay";
 	};
 };

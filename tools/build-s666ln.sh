@@ -111,6 +111,10 @@ sync_board() {
 	# ponsel, jadi hilang begitu rootfs di-flash ulang.
 	cp "$REPO"/drivers/audio/*.c "$REPO"/drivers/audio/*.h sound/soc/mediatek/mt6789/ 2>/dev/null || true
 	cp "$REPO/drivers/codecs/foursemi/fs15xx.c" sound/soc/codecs/ 2>/dev/null || true
+	# Amplifier speaker: pakai driver mainline fs210x (FS1599 kompatibel
+	# FS2104, ID 0x0001 di byte rendah) plus patch lokal di repo.
+	cp "$REPO"/drivers/codecs/foursemi/fs210x.c "$REPO"/drivers/codecs/foursemi/fs210x.h \
+	   "$REPO"/drivers/codecs/foursemi/fs-amp-lib.c "$REPO"/drivers/codecs/foursemi/fs-amp-lib.h sound/soc/codecs/ 2>/dev/null || true
 	cp "$REPO/drivers/codecs/richtek/rt5512.c" "$REPO/drivers/codecs/richtek/rt5512.h" sound/soc/codecs/ 2>/dev/null || true
 	cp "$REPO/drivers/drm/mtk_dsi.c" drivers/gpu/drm/mediatek/ 2>/dev/null || true
 	ensure_audio_kconfig
@@ -164,7 +168,13 @@ boot)
 	   sound/soc/codecs/snd-soc-mt6358.ko \
 	   sound/soc/codecs/snd-soc-fs15xx.ko \
 	   sound/soc/mediatek/mt6789/snd-soc-mt6789-afe.ko \
-	   sound/soc/mediatek/mt6789/mt6789-mt6366.ko "$INITRD/ko/audio/"
+	   sound/soc/mediatek/mt6789/mt6789-mt6366.ko \
+	   sound/soc/codecs/snd-soc-fs-amp-lib.ko \
+	   sound/soc/codecs/snd-soc-fs210x.ko "$INITRD/ko/audio/"
+	# Firmware amplifier (FourSemi FS1599) ikut image: tanpa ini amplifier
+	# tidak mau keluar suara walau I2S dan pinmux sudah benar.
+	mkdir -p "$INITRD/ko/firmware/foursemi"
+	cp "$REPO/firmware/foursemi/fs1599.fsm" "$INITRD/ko/firmware/foursemi/"
 	cp drivers/gpu/drm/panel/panel-s666ln-ft8057s.ko "$INITRD/ko/panel.ko"
 	cp drivers/input/touchscreen/ft8057s-spi.ko "$INITRD/ko/touch.ko"
 	cp drivers/spi/spi-mt65xx.ko "$INITRD/ko/spi-mt65xx.ko"

@@ -16,7 +16,9 @@ fi
 # urutan penting: amplifier speaker harus terdaftar SEBELUM kartu suara
 # (mt6789-mt6366). Kalau tidak, link "Speaker Codec" gagal diikat dan backend
 # I2S3 tidak pernah jalan - speaker bisu walau semua mixer tampak benar.
-for m in snd-soc-mtk-common snd-soc-mt6358 snd-soc-fs15xx snd-soc-mt6789-afe mt6789-mt6366; do
+# fs-amp-lib dulu, lalu fs210x: driver mainline FourSemi yang membaca ID
+# chip, menyalakan amplifier lewat reset-gpios, dan memuat firmware .fsm.
+for m in snd-soc-mtk-common snd-soc-mt6358 snd-soc-fs-amp-lib snd-soc-fs210x snd-soc-mt6789-afe mt6789-mt6366; do
 	[ -e "$M/$m.ko" ] || continue
 	lsmod | grep -q "^$(echo $m | tr - _) " && continue
 	insmod "$M/$m.ko" 2>/dev/null
@@ -69,6 +71,13 @@ amixer -c "$C" -q sset 'ADDA_DL_GAIN' "$g%" 2>/dev/null
 #
 # Tanpa ini controller I2S3 menyala (DAPM: I2S3 On) tetapi pin tetap GPIO,
 # sehingga amplifier tidak pernah menerima clock/data.
+# Firmware amplifier ikut image di /ko/firmware; driver fs210x membacanya
+# lewat request_firmware, jadi harus ada di /lib/firmware.
+if [ -d /ko/firmware ] && [ ! -d /lib/firmware/foursemi ]; then
+	mkdir -p /lib/firmware
+	cp -a /ko/firmware/foursemi /lib/firmware/ 2>/dev/null
+fi
+
 amux() {
 	v=$(devmem 0x10005360 2>/dev/null | sed -n 's/.*= //p')
 	[ -n "$v" ] || return 0
