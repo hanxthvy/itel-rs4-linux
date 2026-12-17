@@ -61,3 +61,36 @@ coldplug, seatd, netaid, miko-input), bukan kernel.
   tapi nyata saat WiFi sibuk.
 - 5 detik antara stage 1 dan sway: kandidat berikutnya, perlu urutan layanan
   runit diperiksa satu per satu.
+
+## Sisa biaya: coldplug udev (diukur 2026-12-17)
+
+Stempel per core-service (dipasang di /etc/runit/1, hasil di
+/var/log/boot-stamps.txt) menunjukkan siapa yang menahan stage 1:
+
+    00-pseudofs.sh        1.00 -> 1.17
+    02-udev.sh            1.21 -> 5.86   <-- 4,6 s
+    03-filesystems.sh     5.87 -> 6.56   <-- 0,7 s
+    sisanya               < 0,1 s total
+
+Di dalam 02-udev.sh, `msg` = 0,00 s, trigger subsystems = 0,04 s,
+trigger devices = 0,04 s, settle = 0,20 s. Jadi seluruh biayanya ada di
+`udevd --daemon`: eudev memproses backlog uevent kernel yang menumpuk sejak
+boot. Angkanya bervariasi 2,5-4,6 s antar boot.
+
+Yang sudah dicoba dan hasilnya:
+
+- `udevadm settle --timeout=1` (dari tanpa batas): settle memang cuma 0,2 s,
+  jadi ini tidak menolong, tapi juga tidak merugikan.
+- `children_max=256` di /etc/udev/udev.conf: tidak mengubah waktu.
+- Menutupi `/usr/lib/udev/rules.d/80-drivers.rules` dengan berkas kosong di
+  /etc (maksudnya mematikan lookup modalias): MALAH lebih lambat (4,6 s),
+  sudah dicabut.
+- Melewati udevd sepenuhnya: stage 1 turun ke 1,96 s, TAPI wlroots butuh
+  libudev untuk enumerate DRM, jadi sway crash-loop dan /dev/dri kehilangan
+  penomoran card0. Dicabut.
+
+Kesimpulan: 3-4 s terakhir itu harga coldplug eudev, dan papan ini butuh udev
+karena compositor-nya wlroots. Kalau mau dikejar, caranya start udevd dari
+initramfs sebelum banyak device muncul (bukan di stage 1), supaya backlog-nya
+tidak pernah menumpuk. Belum dikerjakan: invasive, dan hasil akhirnya cuma
+beberapa detik.
