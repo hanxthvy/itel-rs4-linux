@@ -1,19 +1,9 @@
 #!/bin/sh
-# miko-vol — volume speaker dari tombol samping (KPD matrix -> KEY_VOLUME*).
-#
-# Volume sebenarnya ada di kcontrol ADDA_DL_GAIN (jalur speaker lewat ADDA);
-# "Headphone" hanya untuk colokan headset. Setelah gain diubah, persen
-# ditulis ke /run/miko-osd dan OSD mikobar (quickshell) yang menampilkannya.
+# miko-vol - volume speaker dari tombol samping (KEY_VOLUME*).
+# Volume ada di kcontrol ADDA_DL_GAIN; persennya ditulis ke /run/miko-osd
+# (mikobar/quickshell yang menggambar pill OSD).
 C=0
 STEP=5
-
-# amixer menulis "Mono: Playback <raw> [<persen>%]", jadi ambil angka di
-# dalam kurung siku. Pola lama ("Mono: [0-9]* \[..%\]") tidak pernah cocok,
-# akibatnya tombol selalu kembali ke 0 lalu naik ke STEP dan mentok di 5%.
-pct() {
-	amixer -c $C sget 'ADDA_DL_GAIN' 2>/dev/null |
-		sed -n 's/.*\[\([0-9]\+\)%\].*/\1/p' | head -1
-}
 
 case "$1" in
 up | down | mute) ;;
@@ -23,27 +13,43 @@ up | down | mute) ;;
 	;;
 esac
 
-cur=$(pct)
-[ -n "$cur" ] || cur=0
-
-if [ "$1" = mute ]; then
-	[ "$cur" -eq 0 ] && p=30 || p=0
+# Kunci supaya tekan-cepat/autorepeat tidak saling menimpa: tanpa ini dua
+# proses membaca nilai lama yang sama lalu menulis hasil yang sama (volume
+# macet), dan tulisan yang berebut bisa menghasilkan angka aneh.
+exec 9>/run/miko-vol.lock
+if command -v flock >/dev/null 2>&1; then
+	flock 9
 else
-	if [ "$1" = up ]; then p=$((cur + STEP)); else p=$((cur - STEP)); fi
-	[ "$p" -gt 100 ] && p=100
-	[ "$p" -lt 0 ] && p=0
+	while ! mkdir /run/miko-vol.lock.d 2>/dev/null; do sleep 0.05; done
+	trap 'rmdir /run/miko-vol.lock.d 2>/dev/null' EXIT
 fi
 
+cur=$(amixer -c $C sget 'ADDA_DL_GAIN' 2>/dev/null |
+	sed -n 's/.*\[\([0-9]\+\)%\].*/\1/p' | head -1)
+
+# Gagal baca kontrol = jangan ubah apa-apa. Dulu nilai kosong dianggap 0,
+# jadi sekali amixer gagal volume langsung lompat ke 0.
+case "$cur" in
+'' | *[!0-9]*)
+	exit 0
+	;;
+esac
+
+if [ "$1" = mute ]; then
+	if [ "$cur" -eq 0 ]; then
+		p=$(cat /var/lib/miko-prev 2>/dev/null)
+		case "$p" in '' | *[!0-9]*) p=30 ;; esac
+	else
+		echo "$cur" >/var/lib/miko-prev 2>/dev/null
+		p=0
+	fi
+else
+	if [ "$1" = up ]; then p=$((cur + STEP)); else p=$((cur - STEP)); fi
+fi
+[ "$p" -gt 100 ] && p=100
+[ "$p" -lt 0 ] && p=0
+
 amixer -c $C -q sset 'ADDA_DL_GAIN' "$p%" >/dev/null 2>&1
-
-# simpan persen volume saja (bukan alsactl: restore seluruh state akan
-# menimpa switch routing yang diset miko-audio-init)
-echo "$p" > /var/lib/miko-vol 2>/dev/null
-
-# OSD digambar mikobar (quickshell). Cukup tulis persen ke berkas ini:
-# FileView di shell.qml memantau perubahannya. Dulu di sini memanggil
-# swayosd-client, tapi window SwayOSD dipatok 250 px sehingga pill-nya besar
-# dan tidak bisa dikecilkan lewat CSS.
+echo "$p" >/var/lib/miko-vol 2>/dev/null
 printf '%s' "$p" >/run/miko-osd 2>/dev/null
-
 echo "$p"
