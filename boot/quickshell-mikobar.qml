@@ -63,7 +63,19 @@ ShellRoot {
     property string netKey: ""
     property string pskTarget: ""
     property string pskText: ""
-    readonly property string currentSsid: curOut.text.trim()
+    // Sumber yang sama dengan baris kartu wifi: flag `connected` dari
+    // mikowifi list (di-refresh tiap 4 s selama kartu terbuka, 30 s di
+    // belakang). Dulu cuma curOut (poll 10 s) - header telat satu poll
+    // dibanding baris yang sudah menandai AP baru tersambung.
+    readonly property string currentSsid: {
+        for (let i = 0; i < root.netList.length; i++)
+            if (root.netList[i].connected)
+                return String(root.netList[i].ssid).trim();
+        return curOut.text.trim();
+    }
+    // AP yang sedang diproses (spinner di barisnya + status di header).
+    property string pendingSsid: ""
+    property string wifiMsg: ""
 
     Process {
         id: wifiScanProc
@@ -79,7 +91,16 @@ ShellRoot {
         command: ["true"]
         stdout: StdioCollector {
             id: wifiActOut
-            onStreamFinished: root.scheduleRescan(700)
+            onStreamFinished: {
+                const t = wifiActOut.text.trim();
+                if (t.indexOf("error") === 0) {
+                    root.wifiMsg = t;
+                    root.pendingSsid = "";
+                    pendingTimer.stop();
+                    msgTimer.restart();
+                }
+                root.scheduleRescan(700);
+            }
         }
     }
 
@@ -112,6 +133,36 @@ ShellRoot {
         repeat: true
         triggeredOnStart: true
         onTriggered: if (!wifiScanProc.running) wifiScanProc.running = true
+    }
+
+    // Scan tetap jalan saat kartu tertutup (30 s): ikon sinyal di bar dan
+    // nama jaringan yang tersambung ikut daftar ini, jadi tidak boleh basi.
+    Timer {
+        interval: 30000
+        running: true
+        repeat: true
+        onTriggered: if (root.popover !== "net" && !wifiScanProc.running)
+            wifiScanProc.running = true
+    }
+
+    // Batas waktu sambung; kalau lewat, spinner dilepas dan header
+    // menjelaskan gagal daripada menggantung di "menyambung...".
+    Timer {
+        id: pendingTimer
+        interval: 15000
+        onTriggered: {
+            if (root.pendingSsid !== "") {
+                root.pendingSsid = "";
+                root.wifiMsg = "gagal menyambung";
+                msgTimer.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: msgTimer
+        interval: 5000
+        onTriggered: root.wifiMsg = ""
     }
 
     onPopoverChanged: {
@@ -153,6 +204,17 @@ ShellRoot {
                 strengthIcon: String.fromCodePoint(pct >= 80 ? 0xF0928 : pct >= 60 ? 0xF0925 : pct >= 40 ? 0xF0922 : pct >= 20 ? 0xF091F : 0xF092F)
             });
         }
+        if (root.pendingSsid !== "") {
+            for (let i = 0; i < out.length; i++) {
+                if (out[i].connected && out[i].ssid === root.pendingSsid) {
+                    root.pendingSsid = "";
+                    root.wifiMsg = "";
+                    pendingTimer.stop();
+                    msgTimer.stop();
+                    break;
+                }
+            }
+        }
         const key = JSON.stringify(out.map(function (e) {
             return [e.ssid, e.connected, e.known, Math.round(e.strength / 10)];
         }));
@@ -168,23 +230,34 @@ ShellRoot {
         root.scheduleRescan(delay === undefined ? 1200 : delay);
     }
 
+    function beginPending(ssid) {
+        root.wifiMsg = "";
+        msgTimer.stop();
+        root.pendingSsid = ssid;
+        pendingTimer.restart();
+    }
+
     function pickNet(e) {
         if (e.connected)
             runWifi(["disconnect"], 1500);
-        else if (e.known)
+        else if (e.known) {
+            beginPending(e.ssid);
             runWifi(["connect", e.ssid], 2500);
-        else if (e.secured) {
+        } else if (e.secured) {
             root.pskTarget = e.ssid;
             root.pskText = "";
             // keyboard layar cuma untuk kolom password
             action.run("pgrep -x wvkbd-mobintl >/dev/null || setsid /usr/local/bin/miko-kbd >/dev/null 2>&1 &");
-        } else
+        } else {
+            beginPending(e.ssid);
             runWifi(["connect-psk", e.ssid, ""], 2500);
+        }
     }
 
     function submitPsk() {
         if (!root.pskTarget)
             return;
+        beginPending(root.pskTarget);
         runWifi(["connect-psk", root.pskTarget, root.pskText], 3000);
         root.pskTarget = "";
         root.pskText = "";
@@ -408,13 +481,23 @@ ShellRoot {
             onTapped: root.pickNet(row.entry)
         }
 
+        // AP yang tersambung memakai angka yang sama dengan ikon di bar
+        // (iw link, segar tiap 3 s); nilai hasil scan bisa beda BSSID / beda
+        // waktu, dulu bar setengah tapi baris kartu penuh.
+        readonly property int strengthPct: row.entry.connected
+            ? root.wifiStrength : row.entry.strength
+        readonly property bool pending: root.pendingSsid === row.entry.ssid
+            && !row.entry.connected
+
         Text {
             id: rowGlyph
             anchors.left: parent.left
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            text: row.entry.strengthIcon
-            color: row.entry.connected ? "#7e9cd8" : "#dcd7ba"
+            text: String.fromCodePoint(
+                row.strengthPct >= 80 ? 0xF0928 : row.strengthPct >= 60 ? 0xF0925 :
+                row.strengthPct >= 40 ? 0xF0922 : row.strengthPct >= 20 ? 0xF091F : 0xF092F)
+            color: row.entry.connected || row.pending ? "#7e9cd8" : "#dcd7ba"
             font.family: root.mono
             font.pixelSize: 14
         }
@@ -440,15 +523,30 @@ ShellRoot {
             spacing: 6
 
             Text {
-                visible: row.entry.secured && !row.entry.known
+                visible: row.entry.secured && !row.entry.known && !row.pending
                 text: String.fromCodePoint(0xF033E)
                 color: "#727169"
                 font.family: root.mono
                 font.pixelSize: 11
             }
 
+            // keadaan antara: menunggu asosiasi + DHCP, sebelum centang muncul
             Text {
-                visible: row.entry.connected
+                id: rowSpin
+                visible: row.pending
+                text: String.fromCodePoint(0xF110)
+                color: "#7e9cd8"
+                font.family: root.mono
+                font.pixelSize: 12
+                NumberAnimation on rotation {
+                    running: rowSpin.visible
+                    from: 0; to: 360; duration: 900
+                    loops: Animation.Infinite
+                }
+            }
+
+            Text {
+                visible: row.entry.connected && !row.pending
                 text: String.fromCodePoint(0xF012C)
                 color: "#7e9cd8"
                 font.family: root.mono
@@ -834,8 +932,13 @@ ShellRoot {
                             width: 190
                             horizontalAlignment: Text.AlignRight
                             elide: Text.ElideRight
-                            text: root.currentSsid === "" ? "tidak tersambung" : root.currentSsid.trim()
-                            color: root.currentSsid === "" ? "#727169" : "#7e9cd8"
+                            text: root.pendingSsid !== ""
+                                ? "menyambung ke " + root.pendingSsid.trim() + "..."
+                                : root.wifiMsg !== "" ? root.wifiMsg
+                                : root.currentSsid === "" ? "tidak tersambung" : root.currentSsid.trim()
+                            color: root.pendingSsid !== "" ? "#7e9cd8"
+                                : root.wifiMsg !== "" ? "#e46876"
+                                : root.currentSsid === "" ? "#727169" : "#7e9cd8"
                             font.family: root.mono
                             font.pixelSize: 11
                         }

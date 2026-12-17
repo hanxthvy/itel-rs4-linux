@@ -60,6 +60,21 @@ password lewat wvkbd), "Kelola jaringan" (daftar AP geser), Pintasan (workspace
 `kill`, Rotasi layar `miko-rotate`), Daya (reboot/poweroff + konfirmasi), Drawer
 aplikasi 3x2.
 
+Kartu WiFi, tiga hal yang harus sinkron (dulu tidak):
+- Kekuatan sinyal AP yang tersambung di kartu = `root.wifiStrength` (dari `iw
+  link`, segar tiap 3 s), sama dengan ikon di bar; nilai hasil scan hanya untuk
+  AP lain. Dulu baris kartu memakai angka `mikowifi list` (BSSID/waktu beda)
+  sehingga bar setengah, kartu penuh.
+- Nama di header = `connected` dari `mikowifi list` (snapshot yang sama dengan
+  baris), fallback poll `mikowifi current` 10 s. Dulu header cuma poll 10 s ->
+  telat dibanding baris yang sudah update.
+- Saat menyambung: `pendingSsid` diisi, baris AP menampilkan spinner Nerd Font
+  (0xF110) memutar dan header "menyambung ke X..."; spinner lepas dan centang
+  muncul saat `list` melaporkan AP itu `connected`. Batas 15 s, kalau lewat
+  jadi "gagal menyambung" (5 s) - juga kalau keluaran `mikowifi` diawali
+  "error". `mikowifi list` tetap di-scan tiap 30 s walau kartu tertutup supaya
+  ikon bar dan nama di header tidak basi.
+
 ## Window behaviour
 
 - Tiling: `border pixel 2`. Floating: `border normal 2` (title bar sway), font
