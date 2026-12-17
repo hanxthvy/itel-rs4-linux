@@ -25,6 +25,12 @@ while :; do
 		fail=0
 		continue
 	fi
+	# Kalau semua network di-disable (wpa_supplicant menulis disabled=1 ke
+	# conf saat gagal auth), wpa_supplicant cuma SCANNING selamanya dan wifi
+	# tidak pernah tersambung sendiri - internet lalu bergantung kabel USB.
+	W list_networks 2>/dev/null | grep -q "\[DISABLED\]" && {
+		W enable_network all >/dev/null 2>&1
+	}
 	W status | grep -q "wpa_state=COMPLETED" || { fail=0; continue; }
 
 	dhcpcd -n "$IF" >/dev/null 2>&1

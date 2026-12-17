@@ -126,7 +126,11 @@ Sistem (model, kernel, memori, uptime, repo).
   `connect-psk`, `disconnect`. SSID aktif dibaca dari `iw dev wlan0 link`
   (bukan `wpa_cli status`: dua instance bisa melapor SCANNING padahal tersambung).
 - `netaid` (runit, tiap 10 s): wlan0 COMPLETED tanpa IPv4 -> DHCP lagi, 3x gagal
-  -> restart dhcpcd. Terukur pulih ~16 s setelah `ip addr flush`.
+  -> restart dhcpcd. Terukur pulih ~16 s setelah `ip addr flush`. Juga: kalau
+  `wpa_cli list_networks` menunjukkan semua network `[DISABLED]`,
+  `enable_network all` dijalankan. Jebakan nyata: wpa_supplicant menulis
+  `disabled=1` ke `wpa_supplicant.conf` saat auth gagal, dan sesudah itu wifi
+  tidak pernah tersambung sendiri - internet diam-diam hanya lewat kabel USB.
 - `dhcpcd.conf` wajib punya `interface wlan0` + `noarp`
   (`boot/dhcpcd-wlan0.conf`): driver memicu carrier lost/acquired saat asosiasi
   dan ARP probe dhcpcd dibatalkan terus sampai lease tidak pernah dipasang.
