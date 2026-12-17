@@ -36,7 +36,7 @@ Aturan:
 Jeda layar hitam (handover simpledrm -> mediatek) turun 2,56 s -> 0,12 s.
 Boot: `/etc/runit/1` jalan di uptime 1,02 s (kernel 0,58 s + initramfs 0,44 s),
 sway ~6 s, quickshell + wpa_supplicant ~8 s. Audit lengkap angka lama ada di
-riwayat git berkas ini (`notes/boot-perf.md` sebelum digabung).
+detail pengukuran lama ada di riwayat git.
 
 ## cmdline dan konsol
 
@@ -55,8 +55,7 @@ dirinya sendiri (syarat `switch_root`), pindahkan /dev /proc /sys, lalu
 initramfs, bukan gelap.
 
 Rootfs dibangun dengan `tools/mk-rootfs.sh` + `tools/add-pkg.py`; paket
-dipasang dari cache xbps di laptop kalau tidak ada internet (lihat riwayat git
-`notes/void-rootfs.md`). USB gadget: ACM (shell) + NCM (`usb0` 10.15.19.82,
+dipasang dari cache xbps di laptop kalau tidak ada internet. USB gadget: ACM (shell) + NCM (`usb0` 10.15.19.82,
 host `tools/usb-net-host.sh`). NCM harus di-link sebelum gadget di-bind ke UDC
 (karena itu di init).
 

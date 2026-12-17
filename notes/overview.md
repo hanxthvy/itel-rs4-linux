@@ -60,13 +60,3 @@ tidak kosong.
 4. `cat /var/log/dmesg-boot.txt` (dibuat di awal boot, sebelum ring buffer
    kebanjiran log wlan)
 5. Masih bingung: baca bagian "jebakan" di catatan subsistemnya sebelum menebak.
-
-## Catatan yang sudah dibuang / digabung
-
-- `audio-debug.md` -> `audio.md` (riwayat fs15xx/driver minimal sudah tidak
-  relevan; yang dipakai sekarang `fs210x` mainline + patch lokal)
-- `wifi-open-issue.md`, `wifi-emi-mpu.md`, `bluetooth.md` -> `wifi-bt.md`
-- `touch-spi-protocol.md`, `power-key.md` -> `touch-keys.md`
-- `kernel-source.md`, `void-rootfs.md`, `boot-cmdline.md`, `boot-perf.md`
-  -> `boot-display.md`
-- `desktop-sway.md` tetap dipakai, bagian audio sudah diperbarui
