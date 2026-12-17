@@ -1822,24 +1822,12 @@
 	status = "okay";
 
 	/*
-	 * Pin I2S3: tanpa state ini controller I2S3 jalan tetapi pin-nya tetap
-	 * GPIO (lihat pinmux-pins: MUX UNCLAIMED), jadi amplifier speaker tidak
-	 * pernah menerima clock/data. Nomor pin dan fungsi diambil dari DTBO
-	 * vendor (aud_gpio_i2s3_on): GPIO50/51/52 fungsi 2.
+	 * Pin I2S3 TIDAK diurus lewat pinctrl di sini. State "off" yang jadi
+	 * default state justru dipakai saat AFE runtime-suspend dan menimpa
+	 * GPIO50..52 balik ke mode 0 (terukur: 0x22244 -> 0x44 beberapa menit
+	 * setelah boot, speaker lalu bisu). Mux-nya ditulis langsung ke
+	 * register GPIO_MODE oleh miko-audio-init (lihat amux()).
 	 */
-	pinctrl-names = "aud_gpio_i2s3_off", "aud_gpio_i2s3_on";
-	pinctrl-0 = <&aud_i2s3_off>;
-	pinctrl-1 = <&aud_i2s3_on>;
-};
-
-&pio {
-	aud_i2s3_on: aud_i2s3_on {
-		pinmux = <0x3202 0x3302 0x3402>;
-	};
-
-	aud_i2s3_off: aud_i2s3_off {
-		pinmux = <0x3200 0x3300 0x3400>;
-	};
 };
 
 / {
