@@ -1,0 +1,101 @@
+# Audio S666LN: jalur lengkap, dan jebakan yang sudah pernah kena
+
+Dokumen ini ditulis supaya tidak mengulang debug dari nol. Setiap poin di bawah
+pernah bikin speaker bisu, dan semuanya terukur di device ini.
+
+## Urutan yang benar untuk menyalakan speaker
+
+1. **Modul** (dimuat `/usr/local/bin/miko-audio-init`, dipanggil service `audio`):
+   `snd-soc-mtk-common`, `snd-soc-mt6358`, `snd-soc-rt5512`, `snd-soc-mt6789-afe`,
+   `mt6789-mt6366`. Tanpa mereka PCM menolak dibuka: *no backend DAIs enabled*.
+2. **Routing ALSA** (masih di init yang sama): `ADDA_DL_CH1 DL1_CH1`,
+   `ADDA_DL_CH2 DL1_CH2`, `ADDA_DL_CH1 DL12_CH1`, `ADDA_DL_CH2 DL12_CH2` = on;
+   `HPL Mux`/`HPR Mux` = `Audio Playback`.
+3. **Volume**: `ADDA_DL_GAIN` (jalur speaker) dan `Headphone Volume` /
+   `Lineout Volume` (kontrol non-simple, wajib `cset name=...`).
+4. **Amp eksternal** (service `spk-amp`): GPIO151 dan GPIO10 HIGH, lalu
+   `i2cset ... 0x0e 0x0300` ke amp di `i2c4 0x34` dan `i2c7 0x35`.
+   GPIO harus DITAHAN hidup (proses `gpioset` dibiarkan jalan), karena begitu
+   pin dilepas amp mati dan semua register I2C kembali 0x00.
+
+Verifikasi cepat (register saat playback, hw:0,0):
+
+    0x1121004c (AFE_DL1_CON0)      harus 0x0e313020 (48k) / 0x0c313020 (44,1k)
+    0x11210108 (ADDA_DL_SRC2_CON0) harus 0x73001803
+
+Kalau keduanya `0x20`, jalur ADDA tidak diprogram → dijamin bisu walau PCM
+terlihat jalan (`hw_ptr` tetap maju).
+
+## Jebakan yang sudah memakan waktu (jangan diulang)
+
+- **Jangan mengganti isi `mt6789_general_rate_transform()` dengan "tabel
+  hardware"** (0,1,2,4,5,6,8,9,10,...). Percobaan itu membuat AFE_DL1_CON0 dan
+  ADDA_DL_SRC2_CON0 tetap 0x20 → speaker bisu total. Enum standar
+  `MTK_AFE_RATE_*` yang benar untuk jalur ini.
+  Kecepatan playback yang salah BUKAN dari fungsi itu: `audio_sel` hanya punya
+  parent 26 MHz tetap, jadi DAC tidak pernah dapat 22,5792/24,576 MHz.
+  Perbaikan kecepatan harus di sisi clock.
+
+- **Jangan pakai `alsactl store`/`alsactl restore` untuk volume.** Restore
+  memulihkan SEMUA kontrol, termasuk switch routing yang baru diset beberapa
+  baris sebelumnya, jadi speaker balik hening. Simpan persen saja di
+  `/var/lib/miko-vol` dan setel `ADDA_DL_GAIN` dari angka itu.
+
+- **`amixer sset Headphone 18` tidak pernah berhasil.** Kontrolnya bernama
+  `Headphone Volume` dan bertipe non-simple; `sset` gagal diam-diam, volumenya
+  tetap 0, dan dmesg menampilkan `headset_volume_ramp(): from 18, to 0`.
+  Pakai `amixer cset "name=Headphone Volume" 18` (numid=267).
+
+- **Amp di DT salah alamat.** Vendor: `foursemi,fs15xx` di `i2c4 0x34`
+  (`fs15xx_pa@34`) dan `i2c7 0x35`. DT mainline kita menaruh
+  `richtek,rt5512` di `speaker_amp@5c`, yang tidak pernah bind:
+  `rt5512_i2c_probe: chip id check fail`. Amp yang benar ada di 0x34/0x35 dan
+  dikendalikan manual (lihat langkah 4).
+
+- **Amp butuh GPIO enable, bukan cuma register.** Tanpa GPIO151 HIGH, chip
+  mati: `i2cget` semua 0x00 dan tulisan 0x0e=0x0300 hilang lagi setelah
+  playback berhenti. Ini gejala yang paling sering disalahartikan sebagai
+  "routing ALSA salah".
+
+- **Capture (hw:0,9) bisa "Invalid argument".** Kalau itu terjadi, catat
+  saja: pengukuran akustik jadi tidak mungkin, dan debug harus lewat register.
+
+## Kalau audio mati lagi, periksa berurutan
+
+1. `cat /proc/asound/cards` → kartu `mt6789-mt6366` ada?
+2. `sv status audio spk-amp` → dua-duanya `run`?
+3. `i2cget -y 4 0x34 0x0e w` → `0x0300`? kalau `0x00`, amp mati (GPIO/reg).
+4. Playback berjalan lalu baca `0x1121004c` dan `0x11210108` → bukan `0x20`.
+5. `amixer cget numid=267` → `18,18`, dan `ADDA_DL_GAIN` > 0.
+
+Catatan riwayat: audio sempat jalan dengan commit `cab18ec`. Semua regresi
+setelahnya berasal dari (a) penggantian rate transform, (b) `alsactl restore`,
+(c) amp tidak pernah di-enable.
+
+## Jebakan alat ukur (ini yang paling mahal)
+
+`devmem` di image ini sintaksnya **`devmem <addr> [value]`** — argumen kedua
+adalah NILAI YANG DITULIS, bukan lebar akses. `devmem 0x1121004c 32` berarti
+"tulis 0x20 ke 0x1121004c", bukan "baca 32-bit". Akibatnya register AFE
+tertimpa 0x20 dan aku sempat menyimpulkan "jalur ADDA tidak diprogram" padahal
+itu tulisan sendiri.
+
+Baca selalu dengan: `devmem 0x1121004c` (tanpa argumen kedua).
+Nilai sehat saat playback 48k: `0a313020`, dan `0x11210108` = `73001803`.
+
+## Kecepatan playback: angka yang benar
+
+Diukur dengan file raw 5 detik (960000 byte, S16_LE 48k stereo) lewat `aplay`:
+
+    enum MTK_AFE_RATE_* (upstream)  -> 1,30 s  (3,8x terlalu cepat)
+    tabel hardware (0,1,2,4,5,6,8,9,10,...) -> 5,18 s  (benar)
+
+Jadi tabel hardware itu WAJIB. Jangan dikembalikan ke enum.
+
+## Sisa yang belum beres
+
+- Chip amp `foursemi,fs15xx` di `i2c4 0x34` / `i2c7 0x35` belum punya driver
+  mainline. Yang kita punya hanya `richtek,rt5512` (alamat salah, tidak bind).
+  Upstream punya `sound/soc/codecs/fs210x.c` + `fs-amp-lib.h`, dan ada patch
+  foursemi yang menambah dukungan fs15xx; itu jalur berikutnya kalau suara
+  masih tidak keluar walau GPIO enable dan routing sudah benar.
