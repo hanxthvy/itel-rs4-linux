@@ -8,13 +8,13 @@ lain di direktori ini.
 | Bagian | Status | Berkas |
 | :-- | :-- | :-- |
 | Boot ke Void (runit, xbps) | jalan | `boot-display.md` |
-| Layar + backlight + DCS | jalan | `boot-display.md` |
+| Layar + backlight + DCS (30/60/90/120 Hz) | jalan | `boot-display.md`, `desktop.md` |
 | Touch FT8057S (SPI) | jalan | `touch-keys.md` |
 | Keypad volume + OSD | jalan | `touch-keys.md` |
 | Tombol power -> backlight | jalan | `touch-keys.md` |
-| Audio speaker (AFE -> I2S3 -> FS1599) | jalan | `audio.md` |
+| Audio speaker + mic internal (PulseAudio) | jalan | `audio.md`, `desktop.md` |
 | Volume `ADDA_DL_GAIN` + `miko-vol` | jalan | `audio.md`, `touch-keys.md` |
-| WiFi MT6631 (wlan0, wpa_supplicant) | jalan | `wifi-bt.md` |
+| WiFi MT6631 (wlan0, NetworkManager) | jalan | `wifi-bt.md` |
 | Bluetooth | belum (modul load, tidak ada hci0) | `wifi-bt.md` |
 | Charger + baterai | jalan (`sgm41542`, bar mikobar) | `desktop.md` |
 | Desktop GNOME 48 (gdm autologin `hanz`) | jalan | `desktop.md` (`## GNOME`) |

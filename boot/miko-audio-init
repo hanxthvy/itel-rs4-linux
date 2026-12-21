@@ -99,4 +99,22 @@ fi
 
 # Amp speaker: DAPM tetap Off tanpa switch ini walau routing benar.
 amixer -c "$C" -q sset 'Ext_Speaker_Amp' on 2>/dev/null
+
+# Capture: mic internal lewat PGA AIN0 -> ADC -> MTKAIF -> ADDA_UL -> UL1.
+# Tanpa rantai ini Capture_1 menolak dibuka ("no backend DAIs enabled").
+for kv in 'Mic Type Mux=ACC' 'PGA L Mux=AIN0' 'PGA R Mux=AIN0' \
+	  'ADC L Mux=Left Preamplifier' 'ADC R Mux=Right Preamplifier' \
+	  'MTKAIF_DMIC=Off' 'ADDA_UL_Mux=MTKAIF'; do
+	amixer -c "$C" -q cset "name=${kv%%=*}" "${kv#*=}" 2>/dev/null
+done
+for k in 'UL1_CH1 ADDA_UL_CH1' 'UL1_CH2 ADDA_UL_CH2'; do
+	amixer -c "$C" -q sset "$k" on 2>/dev/null
+done
+
+# Kartu suara platform didaftarkan sebelum udevd jalan, jadi udev tidak punya
+# entri sound:card0 -> PipeWire/PulseAudio tidak melihat kartu sama sekali.
+# Trigger manual setelah udevd hidup.
+i=0
+while ! pgrep -x udevd >/dev/null && [ $i -lt 40 ]; do sleep 0.25; i=$((i + 1)); done
+udevadm trigger --subsystem-match=sound --action=change 2>/dev/null
 exit 0

@@ -1,0 +1,5 @@
+# Mic internal S666LN: Capture_1 (hw:0,9) tidak punya path UCM/mixer di
+# PulseAudio, jadi diangkat langsung sebagai source. Routing PGA/ADC/ADDA_UL
+# diset miko-audio-init saat boot.
+load-module module-alsa-source device=hw:0,9 format=s16le rate=48000 channels=2 source_name=internal_mic
+set-default-source internal_mic

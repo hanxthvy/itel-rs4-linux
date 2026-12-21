@@ -82,8 +82,9 @@ fi
 # ---- wifi ----
 if [ -e /sys/class/net/wlan0 ]; then
 	ok "wlan0 ada"
-	n=$(timeout 25 /usr/local/bin/mikowifi list 2>/dev/null | tr -cd '{' | wc -c)
-	[ "${n:-0}" -gt 0 ] && ok "scan AP ($n)" || bad scan "mikowifi list kosong"
+	nmcli -t -f DEVICE,STATE dev 2>/dev/null | grep -q '^wlan0:connected' \
+		&& ok "wlan0 connected (NetworkManager)" \
+		|| bad nm "NetworkManager tidak connect"
 else
 	bad wlan0 "interface tidak ada (modul CONNSYS tidak termuat)"
 fi
@@ -101,12 +102,12 @@ else
 fi
 
 # ---- sesi grafis ----
-pgrep -x sway >/dev/null 2>&1 && ok "sway" || bad sway "sway tidak jalan"
-pgrep -f "quickshell -c mikobar" >/dev/null 2>&1 && ok "mikobar" || bad mikobar "quickshell mikobar tidak jalan"
-have /run/user/0/wayland-1 && ok "wayland socket" || bad wayland "socket wayland-1 hilang"
+pgrep -x gnome-shell >/dev/null 2>&1 && ok "gnome-shell" || bad gnome "gnome-shell tidak jalan"
+pgrep -x pulseaudio >/dev/null 2>&1 && ok "pulseaudio" || bad pulse "pulseaudio tidak jalan"
+have /run/user/1000/wayland-0 && ok "wayland socket" || bad wayland "socket wayland-1 hilang"
 
 # ---- service dasar ----
-for s in sshd dbus seatd udevd; do
+for s in sshd dbus gdm udevd NetworkManager; do
 	[ -d "/var/service/$s" ] && ok "svc $s" || bad "svc-$s" "service tidak aktif"
 done
 

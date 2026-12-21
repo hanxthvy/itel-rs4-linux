@@ -581,9 +581,18 @@ static struct mtk_panel_funcs ext_funcs = {
 };
 #endif
 
+/*
+ * Refresh rates lain dicapai dengan memanjangkan vertical blanking, bukan
+ * mengubah PLL: clock semua mode sama dengan PCLK_MODE0_IN_KHZ, jadi
+ * data_rate tetap sama dengan yang ditinggalkan LK dan handoff PHY aman.
+ * Saat user memilih mode lain, DRM mematikan DSI lalu menyalakannya lagi.
+ */
+static const unsigned int extra_fps[] = { 120, 90, 30 };
+
 static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connector)
 {
 	struct drm_display_mode *mode;
+	int i, n = 0;
 
 	mode = drm_mode_duplicate(connector->dev, &default_mode);
 	if (!mode) {
@@ -596,11 +605,28 @@ static int lcm_get_modes(struct drm_panel *panel, struct drm_connector *connecto
 	drm_mode_set_name(mode);
 	mode->type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED;
 	drm_mode_probed_add(connector, mode);
+	n++;
+
+	for (i = 0; i < ARRAY_SIZE(extra_fps); i++) {
+		unsigned int vtotal = DIV_ROUND_CLOSEST(PCLK_MODE0_IN_KHZ * 1000,
+							extra_fps[i] * MODE_0_HTOTAL);
+
+		mode = drm_mode_duplicate(connector->dev, &default_mode);
+		if (!mode)
+			return n ? n : -ENOMEM;
+		mode->vtotal = vtotal;
+		mode->vsync_end = vtotal - VBP;
+		mode->vsync_start = mode->vsync_end - VSA;
+		drm_mode_set_name(mode);
+		mode->type = DRM_MODE_TYPE_DRIVER;
+		drm_mode_probed_add(connector, mode);
+		n++;
+	}
 
 	connector->display_info.width_mm = 68;
 	connector->display_info.height_mm = 152;
 
-	return 1;
+	return n;
 }
 
 /* The DDIC owns the backlight on this board (vendor DT: led_mode 4 =

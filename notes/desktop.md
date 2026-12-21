@@ -256,9 +256,29 @@ watchdog (31 s, reset ~16 s setelah beku) yang me-reset.
 
 ### Belum beres / catatan
 
-- Speaker & mic tidak terlihat di GNOME Sound (card ALSA ada, tapi sesi GNOME
-  pakai pulse/pipewire sendiri; routing speaker selama ini lewat
-  miko-audio-init; mic belum pernah di-port sama sekali di DT/driver).
+- Audio GNOME: pakai **PulseAudio** (pipewire/wireplumber dicopot; wireplumber
+  Void tidak punya libwireplumber-module-logind dan ALSA monitor-nya tidak
+  pernah melihat card). `pulseaudio.desktop` (Exec diganti jadi
+  `pulseaudio --start --exit-idle-time=-1`) autostart di sesi gdm.
+  - udev: card `platform-sound` didaftarkan sebelum udevd hidup, jadi
+    `/run/udev/data` tidak punya `+sound:card0` dan PA tidak melihat kartu.
+    `miko-audio-init` sekarang menjalankan
+    `udevadm trigger --subsystem-match=sound --action=change` sesudah udevd up.
+  - Mic internal: `Capture_1` (hw:0,9) tidak punya path UCM/mixer PA.
+    Routing capture diset `miko-audio-init`: Mic Type Mux=ACC, PGA L/R Mux=AIN0,
+    ADC L/R Mux=Left/Right Preamplifier, MTKAIF_DMIC=Off, ADDA_UL_Mux=MTKAIF,
+    UL1_CH1/CH2 ADDA_UL_CHx=on. Lalu `boot/pulse-mic.pa` (di-include dari
+    `/etc/pulse/default.pa`) memuat
+    `module-alsa-source device=hw:0,9 source_name=internal_mic` +
+    `set-default-source internal_mic`. Source volume 100% (default 0% = hening).
+- Refresh rate: panel driver sekarang mengiklankan 4 mode 720x1612
+  (30/60/90/120 Hz). Clock semua mode = 193483 kHz (sama dengan link LK), fps
+  diatur lewat VFP (vtotal = pclk/(fps*htotal)): 30 -> vfp 6336 (0x18c0),
+  60 -> 2345 (0x929), 90 -> 1015 (0x3f7), 120 -> 349 (0x15d) di
+  DSI_VFP_NL 0x14013028. Ganti mode = DRM modeset penuh, DSI poweroff/on
+  (path normal `clk_set_rate(hs_clk)`), bukan handoff. Semua mode sudah
+  dites lewat org.gnome.Mutter.DisplayConfig + register cocok; GNOME Settings
+  -> Displays -> Refresh Rate menampilkan pilihan (30/60/90/120).
 - Layar kunci GNOME: "swipe to unlock" tapi swipe tidak ngefek (touch jalan
   di luar lock screen; gesturnya belum ditelusuri).
 - Hati-hati watchdog: python `echo V` ke /dev/watchdog0 men-cleared WDT_MODE_EN
