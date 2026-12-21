@@ -111,23 +111,13 @@ fi
 
 ip link set wlan0 up
 
-# gen4m registers a cfg80211 phy here, so nl80211 is the driver that actually
-# associates; wext sits at "Not connected" forever after scanning fine.
-if command -v wpa_supplicant >/dev/null 2>&1 && [ -f /etc/wpa_supplicant/wpa_supplicant.conf ]; then
-	pkill wpa_supplicant 2>/dev/null
-	wpa_supplicant -B -Dnl80211 -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf
-
-	i=0
-	while [ $i -lt 20 ]; do
-		iw dev wlan0 link 2>/dev/null | grep -q "^Connected" && break
-		sleep 1
-		i=$((i + 1))
-	done
-
-	# Alpine has busybox udhcpc, Void has dhcpcd; the position is the same.
-	if command -v udhcpc >/dev/null 2>&1; then
-		udhcpc -i wlan0 -b -q -t 5 2>/dev/null
-	elif command -v dhcpcd >/dev/null 2>&1; then
-		dhcpcd -q -t 10 wlan0 2>/dev/null
-	fi
-fi
+# gen4m really does register a cfg80211 phy, so nl80211 works and networking is
+# NetworkManager's job now: NM starts its own wpa_supplicant over D-Bus and
+# activates the profiles in /etc/NetworkManager/system-connections (made with
+# nmcli). Do NOT start wpa_supplicant/dhcpcd here: a second supplicant fights
+# NM for the interface and the link shows up as disconnected.
+#
+# The currently flashed initramfs still carries the old /bin/wifi-up with that
+# wpa_supplicant block, and init overwrites /bin/wifi-up on every boot. So the
+# live rootfs uses /usr/local/bin/wifi-up-nm (this file cut before the block)
+# and /etc/rc.local calls that instead.

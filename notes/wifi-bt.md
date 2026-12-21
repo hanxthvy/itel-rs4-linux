@@ -1,6 +1,6 @@
 # WiFi dan Bluetooth (MT6631 / CONNSYS)
 
-## WiFi: jalan
+## WiFi: jalan (sekarang lewat NetworkManager)
 
 Modul (di rootfs `/ko/connsys`, TIDAK di initramfs): `wmt_ccci_stub`,
 `conninfra` + `conninfra_shim`, `btif_drv`, `connadp`, `connfem`, `wmt_drv`,
@@ -29,6 +29,25 @@ Jebakan yang mahal:
 - `boot/wmt_ccci_stub.c`: simbol memori modem (ECCCI tidak di-port), lapor
   "tidak ada memori".
 
+Update 21 Des: gen4m ternyata benar-benar bikin cfg80211 phy (`iw dev` nunjukin
+phy#0), jadi **nl80211 jalan** dan GNOME bisa pakai WiFi:
+
+- `/var/service/NetworkManager` -> `/etc/sv/NetworkManager`; `wpa_supplicant`,
+  `dhcpcd`, dan `netaid` sudah DILEPAS dari /var/service (dua supplicant bikin
+  link dianggap putus).
+- `/etc/NetworkManager/NetworkManager.conf`: `[device]
+  wifi.scan-rand-mac-address=no`, `[keyfile] unmanaged-devices=interface-name:usb0;
+  interface-name:wlan1;interface-name:ap0;interface-name:p2p0` (usb0 = jalur
+  selamat kalau wifi mati).
+- Profil dibuat dari /etc/wpa_supplicant/wpa_supplicant.conf pakai nmcli
+  (`kasir`, `Hanzu`, `Rivan Maulana`, `han xi suki`; semua autoconnect). PSK di
+  file lama itu 64-hex = PSK mentah, nmcli terima langsung.
+- wifi-up jangan lagi menjalankan wpa_supplicant/dhcpcd. Initramfs yang
+  ter-flash masih punya versi lama dan init menimpa `/bin/wifi-up` tiap boot,
+  jadi rootfs live pakai `/usr/local/bin/wifi-up-nm` (potongan sebelum blok itu)
+  dan `/etc/rc.local` memanggil itu.
+- Cek: `nmcli device status`, `iw dev wlan0 link`.
+
 Cek cepat: `iw dev wlan0 link`, `smoke-test` baris `wlan0 ada` / `scan AP`.
 AP yang dipakai sekarang: SSID Hanzu. Tools: `mikowifi` (modal WiFi di bar),
 `void-net` (menu status/scan/connect/dhcp/ping).
@@ -49,3 +68,22 @@ diberi clock+power: `wmt_drv` hanya menyalakan sisi WiFi.
 
 Kalau mau lanjut: port `conninfra` sebagai satu pemilik node consys, atau
 tambahkan power-on domain BT di `wmt_drv`.
+
+## Bluetooth: status 21 Des (hci0 ada, chip belum mau nyala)
+
+`insmod /ko/connsys/conninfra_shim.ko` lalu `insmod /ko/connsys/btmtkbtif_unify.ko`
+SETELAH CONNSYS hidup membuat `hci0` + `rfkill1` muncul
+(`insmod` sukses, `main_driver_init: Done`), tapi:
+
+- `conninfra_shim: wmt_func_on(BT) ok=1` lalu
+  `[btmtk_err] ***BT hardware and MCU on failed!***` / `bt_open, cif_open failed`
+  (bgfsys cfg version masih 0) — domain conn_infra_off BT tetap tidak dipower.
+- `bluetoothctl list` kosong, `btmgmt info` 0 item, `/sys/class/bluetooth/hci0`
+  tidak punya `address`/`type` (hci_dev-nya bukan PRIMARY), jadi GNOME tetap
+  bilang Bluetooth mati.
+- JANGAN dimuat otomatis: catatan lama bilang memuat btmtkbtif saat boot bisa
+  mematikan boot; di wifi-up repo sudah dibalut flag `/etc/wifi-bt`.
+- HATI-HATI: eksperimen watchdog (magic close ke `/dev/watchdog0` dari python
+  `wdtping.py`) bisa MEMATIKAN re-arm watchdog mtk (WDT_MODE_EN dinolkan).
+  Setelah itu hang = beku permanen tanpa reset otomatis sampai power key ditahan.
+  Jangan ulangi trik magic-close itu.

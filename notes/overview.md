@@ -17,7 +17,7 @@ lain di direktori ini.
 | WiFi MT6631 (wlan0, wpa_supplicant) | jalan | `wifi-bt.md` |
 | Bluetooth | belum (modul load, tidak ada hci0) | `wifi-bt.md` |
 | Charger + baterai | jalan (`sgm41542`, bar mikobar) | `desktop.md` |
-| Desktop sway + quickshell + wvkbd | jalan | `desktop.md` |
+| Desktop GNOME 48 (gdm autologin `hanz`) | jalan | `desktop.md` (`## GNOME`) |
 | Hermes Agent di HP | jalan (service `hermes`) | `desktop.md` |
 | Kamera, NFC, haptic, fingerprint, sensor, video decode, suspend | belum | - |
 

@@ -189,3 +189,77 @@ Firefox menggambar 2x).
 - `sway --validate` kalah seat dengan sway yang jalan; validasi pakai
   `WLR_BACKENDS=headless`.
 - `scp` ke binary daemon yang sedang jalan gagal (ETXTBSY): `sv down` dulu.
+
+
+## GNOME (21 Des 2026, gantiin sway/quickshell)
+
+Stack lama (swayfx, quickshell, wvkbd, alacritty, fuzzel, SwayOSD, swaybg,
+scenefx, wlroots0.20, seatd) sudah dihapus dari rootfs HP: paket xbps, symlink
+/var/service, /etc/sv/{sway,kbdhide,miko-keys,pwrkeyd,touchresize}, binary
+/usr/local/bin/{miko-bar,miko-bright,miko-env,miko-float,miko-kbd,miko-keys,miko-resize-by,miko-rotate,miko-settings,miko-vol,mikowifi,pwrkeyd,touchresize},
+dan config /root/.config/{sway,quickshell,swayosd,alacritty}. Yang TETAP:
+miko-input (insmod mt6779-keypad), audio (miko-audio-init), netaid,
+wpa_supplicant, dhcpcd, smoke-test.
+
+Yang terpasang: gnome 48 (gnome-shell 48.7, mutter 48.7, gdm 48.0, elogind
+252.39, gnome-console, xdg-desktop-portal-gnome). User sesi: hanz (uid 1000,
+grup wheel/audio/video/input).
+
+Setting yang menyalakan GNOME:
+
+- /var/service/elogind -> /etc/sv/elogind (wajib ada; kalau cuma dbus
+  activation, sv status flap "unable to change to service directory").
+- /etc/gdm/custom.conf: AutomaticLoginEnable=true, AutomaticLogin=hanz,
+  WaylandEnable=true. hanz tanpa password.
+- /etc/pam.d/gdm-*: file lama 0 byte; paket gdm 48 menaruh versi baru sebagai
+  *.new-48.0_2. Tanpa menyalin .new-* ke nama aslinya, gdm duduk diam tanpa
+  greeter/sesi (gdm-session-worker tidak pernah muncul).
+- /var/service/gdm -> /etc/sv/gdm; /var/service/sway dihapus.
+- gnome-shell jalan di DRM mediatek via mutter/panfrost; sesi hanz di seat0.
+  Screenshot lewat org.gnome.Shell.Screenshot ditolak (AccessDenied), portal
+  Screenshot butuh klik izin di layar. gnome-screenshot 41 tidak menghasilkan
+  file di Wayland GNOME 48.
+
+Catatan boot: softlockup_panic=0 di /etc/sysctl.conf (cmdline bawa
+softlockup_panic=1 panic=10), kernel.printk = 3 4 1 3 supaya spam wlan tidak
+membanjiri console. Sesi GNOME tidak memperparah reset; reset yang tersisa
+terjadi saat tulis disk berat (lihat bawah).
+
+### Reset mendadak (belum tuntas)
+
+Gejala: HP reset sendiri tanpa jejak panic di console serial maupun
+pstore/ramoops (kosong). Tidak ada proses yang membuka /dev/watchdog walaupun
+mtk-wdt start dengan timeout=31. Saat dd besar (dirty page + fsync) sistem
+beku ~16 s lalu reset; dd 2 GB kadang selesai dengan jeda ping 4-6 s. Bukan
+OOM (6,6 GB RAM), bukan baterai (BATADC stabil 4,17-4,19 V saat beban,
+charger PG=1), bukan thermal. UFS sysfs auto_hibern8=0 + clkgate_enable=0
+tidak mengubah apa-apa. Hipotesis: hang di jalur tulis UFS/jbd2 lalu hardware
+watchdog (31 s, reset ~16 s setelah beku) yang me-reset.
+
+### Aplikasi harian
+
+- LibreOffice 26.8 (writer, calc, impress, i18n-id) terpasang; 73 paket ikut.
+  `lowriter`, `localc`, `loimpress`, .desktop ada semua. Instalasi sempat
+  kepotong beberapa kali oleh reset; skrip retry di laptop yang jalanin
+  `xbps-install` lagi sampai exit=0.
+- Sudah ada dari paket gnome/firefox: firefox, evince, gnome-calculator,
+  gnome-console (kgx), totem, text editor, maps, weather, music, calendar.
+
+### WiFi/BT di GNOME
+
+- WiFi kelihatan di GNOME karena sekarang dipegang NetworkManager (lihat
+  notes/wifi-bt.md).
+- polkitd harus jalan (`/var/service/polkitd`), kalau tidak panel network
+  gnome-control-center tidak bisa minta izin.
+- Bluetooth belum: hci0 ada setelah conninfra_shim+btmtkbtif_unify, tapi
+  power-on BT gagal (bt_open cif_open failed).
+
+### Belum beres / catatan
+
+- Speaker & mic tidak terlihat di GNOME Sound (card ALSA ada, tapi sesi GNOME
+  pakai pulse/pipewire sendiri; routing speaker selama ini lewat
+  miko-audio-init; mic belum pernah di-port sama sekali di DT/driver).
+- Layar kunci GNOME: "swipe to unlock" tapi swipe tidak ngefek (touch jalan
+  di luar lock screen; gesturnya belum ditelusuri).
+- Hati-hati watchdog: python `echo V` ke /dev/watchdog0 men-cleared WDT_MODE_EN
+  sehingga hang jadi tidak auto-reset.
